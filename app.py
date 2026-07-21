@@ -15,6 +15,7 @@ from flask_talisman import Talisman
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
+from flask_cors import CORS
 import uuid
 
 if os.name == "nt":
@@ -33,6 +34,8 @@ logging.warning("ADMIN HASH: %s", os.getenv("ADMIN_PASSWORD_HASH"))
 # --------------------------------------------------
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
+# Enable CORS for API access from the Vite + React frontend during development
+CORS(app, resources={r"/api/*": {"origins": "*"}})
 # ----------------------------
 # ADD CSP CONFIG HERE
 # ----------------------------
@@ -185,6 +188,21 @@ PROFILE_FIELDS = [
     "class",
     "section"
 ]
+
+MAX_PARTICIPANT_RECORDS = 1000
+PARTICIPANT_LIMIT_MESSAGE = (
+    "Out of limit: data collection is full. Maximum 1000 participant records are allowed."
+)
+
+
+def count_participant_records(rows=None):
+    profile_rows = rows if rows is not None else normalize_profile_storage(write_back=False)
+    return len(profile_rows)
+
+
+def participant_limit_reached(rows):
+    """True when adding one more record would exceed the allowed maximum (1001+)."""
+    return count_participant_records(rows) + 1 > MAX_PARTICIPANT_RECORDS
 
 RESPONSE_METADATA_FIELDS = ["response_id", "profile_id", "submitted_at"]
 FORM_LOOP_EXPANSIONS = {
@@ -1255,6 +1273,17 @@ def profile():
                         form_data=form_data,
                     )
 
+                if participant_limit_reached(existing_rows):
+                    app.logger.warning("Participant limit reached (1000). Record rejected.")
+                    return render_template(
+                        "profile.html",
+                        error_message=PARTICIPANT_LIMIT_MESSAGE,
+                        participant_limit_reached=True,
+                        form_data=form_data,
+                        existing_profile=None,
+                        existing_barcode_path="",
+                    )
+
                 profile_id = generate_unique_profile_id(
                     profile_row["name"],
                     profile_row["surname"],
@@ -1316,7 +1345,14 @@ def profile():
             profile_notice="Use this exact Profile ID every time. Similar children may have IDs ending in 01, 02, etc.",
         )
 
-    return render_template("profile.html", error_message="", form_data=form_data, existing_profile=None, existing_barcode_path="")
+    return render_template(
+        "profile.html",
+        error_message="",
+        participant_limit_reached=False,
+        form_data=form_data,
+        existing_profile=None,
+        existing_barcode_path="",
+    )
 
 
 @app.route("/form", methods=["GET", "POST"])
@@ -2094,6 +2130,163 @@ def update_horiba():
     )
 
     return jsonify({"success": True})
+
+
+# --------------------------------------------------
+# JSON API for React frontend
+# --------------------------------------------------
+
+
+@app.route("/api/profiles", methods=["GET"])
+def api_get_profiles():
+    profiles = sort_profile_rows_by_created_at(normalize_profile_storage(write_back=True), newest_first=True)
+    for p in profiles:
+        p["barcode_path"] = ensure_barcode_image(p.get("profile_id", ""))
+    return jsonify({"profiles": profiles})
+
+
+@app.route("/api/profiles/<profile_id>", methods=["GET"])
+def api_get_profile(profile_id):
+    pid = resolve_profile_id_alias(profile_id)
+    if not pid:
+        return jsonify({"error": "Invalid profile id"}), 400
+    p = find_profile_by_id(pid)
+    if not p:
+        return jsonify({"error": "Profile not found"}), 404
+    p["barcode_path"] = ensure_barcode_image(pid)
+    return jsonify(p)
+
+
+@app.route("/api/profiles", methods=["POST"])
+def api_create_profile():
+    data = request.get_json() or {}
+    profile_row = {
+        "profile_id": "",
+        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "name": (data.get("name") or "").strip(),
+        "surname": (data.get("surname") or "").strip(),
+        "dob": (data.get("dob") or "").strip(),
+        "age": (data.get("age") or "").strip(),
+        "age_full": (data.get("age_full") or "").strip(),
+        "gender": (data.get("gender") or "").strip(),
+        "school": (data.get("school") or "").strip(),
+        "location": (data.get("location") or "").strip(),
+        "class": (data.get("class") or "").strip(),
+        "section": (data.get("section") or "").strip(),
+    }
+
+    validation_error = validate_profile_row(profile_row)
+    if validation_error:
+        return jsonify({"error": validation_error}), 400
+
+    age_years = _calculate_age_years(profile_row["dob"])
+    if age_years is None:
+        return jsonify({"error": "Invalid DOB"}), 400
+    if age_years not in [3, 4, 5]:
+        return jsonify({"error": "Only ages 3, 4, and 5 are allowed."}), 400
+
+    try:
+        with locked_file_access(PROFILE_CSV, mode="a+"):
+            existing_rows = normalize_profile_storage(write_back=True)
+
+            existing_profile = find_profile_by_identity(profile_row, rows=existing_rows)
+            if existing_profile:
+                return jsonify({"error": "Profile already exists", "existing_profile": existing_profile}), 409
+
+            if participant_limit_reached(existing_rows):
+                app.logger.warning("Participant limit reached (1000). Record rejected.")
+                return jsonify({"error": PARTICIPANT_LIMIT_MESSAGE}), 403
+
+            profile_id = generate_unique_profile_id(
+                profile_row["name"],
+                profile_row["surname"],
+                profile_row["dob"],
+                profile_row["gender"],
+                profile_row["school"],
+                profile_row["location"],
+                existing_rows=existing_rows,
+            )
+            profile_row["profile_id"] = profile_id
+
+            existing_rows.append({k: profile_row.get(k, "") for k in PROFILE_FIELDS})
+            write_dict_list_to_csv(PROFILE_CSV, existing_rows, PROFILE_FIELDS)
+    except TimeoutError:
+        return jsonify({"error": "Profile data busy"}), 503
+    except Exception:
+        app.logger.exception("Profile creation failed while saving profile data (API)")
+        return jsonify({"error": "Unable to create profile right now"}), 500
+
+    try:
+        update_excel_files()
+    except Exception:
+        app.logger.exception("Profile created but Excel export refresh failed (API)")
+
+    barcode_path = ""
+    try:
+        barcode_path = generate_barcode(profile_row["profile_id"])
+    except Exception:
+        app.logger.exception("Barcode generation failed (API)")
+
+    return jsonify({"profile_id": profile_row["profile_id"], "barcode_path": barcode_path, "profile": profile_row})
+
+
+@app.route("/api/responses", methods=["GET"])
+def api_get_responses():
+    responses = sort_response_rows_by_submitted_at(normalize_response_storage(write_back=True), newest_first=True)
+    return jsonify({"responses": responses})
+
+
+@app.route("/api/responses", methods=["POST"])
+def api_submit_response():
+    data = request.get_json() or {}
+    profile_id = (data.get("profile_id") or "").strip().upper()
+    if not profile_id:
+        return jsonify({"error": "profile_id is required"}), 400
+
+    profile = find_profile_by_id(profile_id)
+    if not profile:
+        return jsonify({"error": "Profile not found"}), 404
+
+    answers = dict(data)
+    answers["profile_id"] = profile_id
+    answers["submitted_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    answers = bind_response_identity_from_profile(answers, profile)
+    response_row = sanitize_response_row(answers)
+
+    if not os.path.exists(RESPONSE_HISTORY_CSV):
+        write_dict_list_to_csv(RESPONSE_HISTORY_CSV, [], RESPONSE_FIELDS)
+
+    with locked_file_access(RESPONSE_HISTORY_CSV, mode="a+"):
+        history_rows = read_csv_as_dict_list(RESPONSE_HISTORY_CSV)
+        history_rows.append(response_row)
+        write_dict_list_to_csv(RESPONSE_HISTORY_CSV, history_rows, RESPONSE_FIELDS)
+
+    with locked_file_access(RESPONSE_CSV, mode="a+"):
+        existing_rows = read_csv_as_dict_list(RESPONSE_CSV)
+        existing_rows = upsert_response_row(existing_rows, response_row)
+        write_dict_list_to_csv(RESPONSE_CSV, existing_rows, RESPONSE_FIELDS)
+
+    update_excel_files()
+    return jsonify({"success": True, "response_id": response_row.get("response_id")})
+
+
+@app.route("/api/login", methods=["POST"])
+def api_login():
+    data = request.get_json() or {}
+    raw_id = (data.get("profile_id") or "").strip()
+    entered_id = resolve_profile_id_alias(raw_id)
+
+    if entered_id == "":
+        return jsonify({"error": "Please enter Barcode ID"}), 400
+
+    if not os.path.exists(PROFILE_CSV):
+        return jsonify({"error": "No profiles found"}), 404
+
+    matched_profile = find_profile_by_id(entered_id)
+    if not matched_profile:
+        return jsonify({"error": f"Invalid Barcode ID: {entered_id}"}), 404
+
+    return jsonify({"profile": matched_profile})
 
 
 # --------------------------------------------------

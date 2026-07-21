@@ -1,0 +1,7 @@
+/* Basic import of the existing site CSS */
+@import url('../static/style.css');
+
+body{font-family: Arial, sans-serif;padding:20px}
+.container{max-width:720px;margin:0 auto}
+input{padding:8px;margin:6px 0;display:block;width:100%}
+button{padding:8px 12px}

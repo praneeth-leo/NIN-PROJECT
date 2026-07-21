@@ -834,6 +834,11 @@
     liveTimer = setInterval(updateAge, 1000);
   }
 </script>
+{% if participant_limit_reached %}
+<script nonce="{{ csp_nonce() }}">
+  window.alert({{ error_message|tojson }});
+</script>
+{% endif %}
 
 </body>
 </html>

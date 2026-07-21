@@ -665,10 +665,8 @@
     <form method="POST" action="/form">
       <!-- ================= STUDY DETAILS ================= -->
       <div class="section">
-        <h3><i class="fas fa-file-lines"></i> Field Questionnaire</h3>
-        <p class="text-white-50 small mb-4">Validation and Cost-Effectiveness Assessment of a Non-invasive Haemoglobin
-          Estimation Device Against a Program-Used Minimally Invasive Point-of-Care Haemoglobin Device and a Standard
-          Haematology Analyzer for Anaemia Screening in Preschool Settings</p>
+        <h3><i class="fas fa-file-lines"></i> Study Questionnaire</h3>
+        <p class="text-white-50 small mb-4">SMART Hb Study Questionnaire</p>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
           <div>
@@ -676,7 +674,7 @@
             <input type="text" id="study_id" name="study_id" value="{{ profile_id }}" readonly>
           </div>
           <div>
-            <label>Name:</label>
+            <label>Name of Child:</label>
             <input type="text" name="participant_name" value="{{ profile.name }}" readonly>
           </div>
           <div>
@@ -688,15 +686,15 @@
             <input type="text" id="study_datetime" name="study_datetime" value="{{ current_datetime }}" readonly>
           </div>
           <div>
-            <label>Height (Cms):</label>
-            <input type="number" step="0.1" name="height_cms" placeholder="Enter height in cms">
+            <label>Height:</label>
+            <input type="number" step="0.1" name="height_cms" placeholder="Enter height">
           </div>
           <div>
-            <label>Weight (Kgs):</label>
-            <input type="number" step="0.1" id="weight_input" name="weight_kgs" placeholder="Enter weight in kgs">
+            <label>Weight:</label>
+            <input type="number" step="0.1" id="weight_input" name="weight_kgs" placeholder="Enter weight">
           </div>
           <div>
-            <label>Mobile No. (10 Digits):</label>
+            <label>Mobile Number (10 digits) Parent/guardian:</label>
             <input type="tel" name="mobile_no" pattern="[0-9]{10}" maxlength="10" placeholder="10 Digits Mandate">
           </div>
           <div>
@@ -704,11 +702,8 @@
             <input type="text" name="school_anganwadi_name" value="{{ profile.school }}">
           </div>
           <div>
-            <label>Location:</label>
-            <select name="location_type">
-              <option>Urban</option>
-              <option>Urban Slum</option>
-            </select>
+            <label>School Area:</label>
+            <input type="text" name="location_type" placeholder="Enter school area">
           </div>
           <div style="grid-column: span 2;">
             <label>Investigator Name:</label>
@@ -723,7 +718,7 @@
         <label>1. Child ID Code:</label>
         <input type="text" id="child_id_code" name="child_id_code" value="{{ profile_id }}" readonly>
 
-        <label>2. DOB:</label>
+        <label>2. Date of Birth:</label>
         <input type="date" id="dob_input" name="dob" value="{{ profile.dob }}">
 
         <label>Age (completed years):</label>
@@ -738,7 +733,7 @@
           <label><input type="radio" name="sex" value="Other"> Other</label>
         </div>
 
-        <label>4. Birth Order of Child:</label>
+        <label>4. Birth Order:</label>
         <div class="option-group" style="display: flex; gap: 20px;">
           <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="birth_order" value="1"
               style="width: auto;"> 1</label>
@@ -756,8 +751,7 @@
 
       <!-- ================= SECTION B ================= -->
       <div class="section">
-        <h3>Section B: SocioDemographic & SocioEconomic Details</h3>
-        <h4>B1. Family Characteristics</h4>
+        <h3>Section B: Socio-Demographic Details</h3>
         <label>6. Type of family:</label>
         <div class="option-group" style="display: flex; gap: 20px;">
           <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="family_type"
@@ -768,7 +762,7 @@
               value="Extended" style="width: auto;"> Extended</label>
         </div>
 
-        <label>7. Total number of family members living in the household:</label>
+        <label>7. Total family members:</label>
         <input type="number" name="family_members_total" placeholder="Enter count">
 
         <label>8. Religion:</label>
@@ -785,7 +779,7 @@
           </label>
         </div>
 
-        <label>9. Caste / Social category:</label>
+        <label>9. Caste:</label>
         <div class="option-group" style="display: flex; gap: 15px; flex-wrap: wrap;">
           <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="social_category"
               value="SC" style="width: auto;"> SC</label>
@@ -798,8 +792,12 @@
           <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="social_category"
               value="Prefer not to say" style="width: auto;"> Prefer not to say</label>
         </div>
+      </div>
 
-        <h4 class="mt-4">B2. Modified Kuppuswamy Socio Economic Scale (Urban)</h4>
+      <!-- ================= SECTION C ================= -->
+      <div class="section">
+        <h3>Section C: Modified Kuppuswamy Scale</h3>
+        <h4>A. Education of Head of Family</h4>
         <label>10. Education level of head of family:</label>
         <select id="edu_head" name="edu_head_family">
           <option value="7">Profession / Honours (Score 7)</option>
@@ -811,6 +809,7 @@
           <option value="1">Illiterate (Score 1)</option>
         </select>
 
+        <h4 class="mt-4">B. Occupation</h4>
         <label>11. Occupation of head of family:</label>
         <select id="occ_head" name="occupation_head_family">
           <option value="10">Legislators, senior officials and managers (Score 10)</option>
@@ -825,15 +824,16 @@
           <option value="1">Unemployed (Score 1)</option>
         </select>
 
+        <h4 class="mt-4">C. Monthly Family Income (₹)</h4>
         <label>12. Total monthly family income (₹):</label>
         <select id="income" name="monthly_income">
-          <option value="12">₹1,59,586 and above (Score 12)</option>
-          <option value="10">₹79,756 – ₹1,59,585 (Score 10)</option>
-          <option value="6">₹59,795 – ₹79,755 (Score 6)</option>
-          <option value="4">₹39,830 – ₹59,794 (Score 4)</option>
-          <option value="3">₹23,870 – ₹39,829 (Score 3)</option>
-          <option value="2">₹7,989 – ₹23,869 (Score 2)</option>
-          <option value="1">≤₹7,988 (Score 1)</option>
+          <option value="12">₹1,65,420 and above (Score 12)</option>
+          <option value="10">₹82,710 – ₹1,65,419 (Score 10)</option>
+          <option value="6">₹62,030 – ₹82,709 (Score 6)</option>
+          <option value="4">₹41,355 – ₹62,029 (Score 4)</option>
+          <option value="3">₹24,813 – ₹41,354 (Score 3)</option>
+          <option value="2">₹8,271 – ₹24,812 (Score 2)</option>
+          <option value="1">≤₹8,270 (Score 1)</option>
         </select>
 
         <div class="score">
@@ -842,73 +842,76 @@
           <span>14. SES Class:
             <select name="ses_class" id="ses_class">
               <option value="">Select SES Class</option>
-              <option value="Upper">Upper (26-29)</option>
-              <option value="Upper Middle">Upper Middle (16-25)</option>
-              <option value="Lower Middle">Lower Middle (11-15)</option>
-              <option value="Upper Lower">Upper Lower (5-10)</option>
+              <option value="Upper">Upper (26–29)</option>
+              <option value="Upper Middle">Upper Middle (16–25)</option>
+              <option value="Lower Middle">Lower Middle (11–15)</option>
+              <option value="Upper Lower">Upper Lower (5–10)</option>
               <option value="Lower">Lower (&lt;5)</option>
             </select>
           </span>
         </div>
       </div>
 
-      <!-- ================= SECTION E ================= -->
+      <!-- ================= SECTION D ================= -->
       <div class="section">
-        <h3>Section E: Child Health & Nutrition History</h3>
-        <label>15. History of low birth weight (<2.5 kg)?</label>
-            <div class="option-group" style="display: flex; gap: 20px;">
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="low_birth_weight"
-                  value="Yes" style="width: auto;"> Yes</label>
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="low_birth_weight"
-                  value="No" style="width: auto;"> No</label>
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="low_birth_weight"
-                  value="Don’t know" style="width: auto;"> Don’t know</label>
-            </div>
+        <h3>Section D: Child Health History</h3>
+        <label>15. Low birth weight (&lt;2.5 kg)?</label>
+        <div class="option-group" style="display: flex; gap: 20px;">
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="low_birth_weight"
+              value="Yes" style="width: auto;"> Yes</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="low_birth_weight"
+              value="No" style="width: auto;"> No</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="low_birth_weight"
+              value="Don't know" style="width: auto;"> Don't know</label>
+        </div>
 
-            <label>16. Any known chronic illness (heart disease, kidney disease, TB, etc.)?</label>
-            <div class="option-group" style="display: flex; gap: 20px;">
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="chronic_illness"
-                  value="Yes" style="width: auto;"> Yes</label>
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="chronic_illness"
-                  value="No" style="width: auto;"> No</label>
-            </div>
-            <input type="text" name="chronic_illness_specify" placeholder="If yes, specify">
+        <label>16. Chronic illness in past 6 months like Malaria, Dengue, Tuberculosis, CKD, Blood Disorders like Thalassemia, Sickle cell disease?</label>
+        <div class="option-group" style="display: flex; gap: 20px;">
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="chronic_illness"
+              value="Yes" style="width: auto;"> Yes</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="chronic_illness"
+              value="No" style="width: auto;"> No</label>
+        </div>
+        <input type="text" name="chronic_illness_specify" placeholder="If yes, specify">
 
-            <label>17. History of worm infestation in last 6 months?</label>
-            <div class="option-group" style="display: flex; gap: 20px;">
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="worm_infestation"
-                  value="Yes" style="width: auto;"> Yes</label>
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="worm_infestation"
-                  value="No" style="width: auto;"> No</label>
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="worm_infestation"
-                  value="Don’t know" style="width: auto;"> Don’t know</label>
-            </div>
+        <label>17. Worm infestation (last 6 months)?</label>
+        <div class="option-group" style="display: flex; gap: 20px;">
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="worm_infestation"
+              value="Yes" style="width: auto;"> Yes</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="worm_infestation"
+              value="No" style="width: auto;"> No</label>
+        </div>
 
-            <label>18. Has the child received deworming tablet in the last 6 months?</label>
-            <div class="option-group" style="display: flex; gap: 20px;">
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="deworming_tablet"
-                  value="Yes" style="width: auto;"> Yes</label>
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="deworming_tablet"
-                  value="No" style="width: auto;"> No</label>
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="deworming_tablet"
-                  value="Don’t know" style="width: auto;"> Don’t know</label>
-            </div>
+        <label>18. Deworming received in last 6 months?</label>
+        <div class="option-group" style="display: flex; gap: 20px;">
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="deworming_tablet"
+              value="Yes" style="width: auto;"> Yes</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="deworming_tablet"
+              value="No" style="width: auto;"> No</label>
+        </div>
 
-            <label>19. Is the child currently receiving iron supplementation (IFA syrup/tablet)?</label>
-            <div class="option-group" style="display: flex; gap: 20px;">
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio"
-                  name="iron_supplementation" value="Yes" style="width: auto;"> Yes</label>
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio"
-                  name="iron_supplementation" value="No" style="width: auto;"> No</label>
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio"
-                  name="iron_supplementation" value="Don’t know" style="width: auto;"> Don’t know</label>
-            </div>
+        <label>19. Iron supplementation (IFA)?</label>
+        <div class="option-group" style="display: flex; gap: 20px;">
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio"
+              name="iron_supplementation" value="Yes" style="width: auto;"> Yes</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio"
+              name="iron_supplementation" value="No" style="width: auto;"> No</label>
+        </div>
+
+        <label>20. Any eye related complications (Refractive errors, congenital abnormalities, surgeries, Dry eyes, etc.)?</label>
+        <div class="option-group" style="display: flex; gap: 20px;">
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="eye_complications"
+              value="Yes" style="width: auto;"> Yes</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="eye_complications"
+              value="No" style="width: auto;"> No</label>
+        </div>
+        <input type="text" name="eye_complications_specify" placeholder="If yes, specify">
       </div>
 
-      <!-- ================= SECTION F ================= -->
+      <!-- ================= SECTION E ================= -->
       <div class="section">
-        <h3>Section F: Dietary Practices</h3>
-        <label>20. Type of diet:</label>
+        <h3>Section E: Dietary Practices</h3>
+        <label>21. Type of diet:</label>
         <div class="option-group" style="display: flex; gap: 20px;">
           <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="diet_type"
               value="Vegetarian" style="width: auto;"> Vegetarian</label>
@@ -916,11 +919,11 @@
               value="Mixed" style="width: auto;"> Mixed</label>
         </div>
 
-        <label>21. Frequency of consumption of iron rich foods:</label>
+        <label>22. Iron-rich food intake: Food frequency Questionnaire</label>
         <table>
           <thead>
             <tr>
-              <th>Food Item</th>
+              <th>Food</th>
               <th>Daily</th>
               <th>3–4/week</th>
               <th>1–2/week</th>
@@ -942,193 +945,95 @@
             {% endfor %}
           </tbody>
         </table>
+        <div class="score mt-3">Total Score: <input type="number" name="dietary_total_score" placeholder="0-24" min="0" max="24"> (0-24)</div>
+      </div>
+
+      <!-- ================= SECTION F ================= -->
+      <div class="section">
+        <h3>Section F: Clinical Symptoms of Anemia</h3>
+        <label>General Symptoms at the time of Data collection:</label>
+        <div class="option-group" style="display: flex; gap: 15px; flex-wrap: wrap;">
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="checkbox" name="clinical_symptoms" value="Fatigue" style="width: auto;"> Fatigue</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="checkbox" name="clinical_symptoms" value="Weakness" style="width: auto;"> Weakness</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="checkbox" name="clinical_symptoms" value="Lethargy" style="width: auto;"> Lethargy</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="checkbox" name="clinical_symptoms" value="Dizziness" style="width: auto;"> Dizziness</label>
+        </div>
+        <label>Others, please specify:</label>
+        <input type="text" name="clinical_symptoms_other" placeholder="Specify other symptoms">
       </div>
 
       <!-- ================= SECTION G ================= -->
       <div class="section">
-        <h3>Section G: History of Hemoglobin testing</h3>
-        <label>22. Did the child previously got tested for hemoglobin?</label>
-        <div class="option-group" style="display: flex; gap: 20px;">
-          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="hb_previously_tested"
-              value="Yes" style="width: auto;"> Yes</label>
-          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="hb_previously_tested"
-              value="No" style="width: auto;"> No</label>
-          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="hb_previously_tested"
-              value="I don’t remember" style="width: auto;"> I don’t remember</label>
-        </div>
+        <h3>Section G: Hb Estimation</h3>
 
-        <div id="prev_hb_details" class="mt-3">
-          <label>If yes, what is the result:</label>
-          <input type="text" name="prev_hb_result" placeholder="Hb result">
-
-          <label>Device used:</label>
-          <div class="option-group" style="display: flex; gap: 15px; flex-wrap: wrap;">
-            <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="prev_hb_device"
-                value="Non-invasive" style="width: auto;"> 1. Non-invasive</label>
-            <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="prev_hb_device"
-                value="Minimally invasive" style="width: auto;"> 2. Minimally invasive</label>
-            <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="prev_hb_device"
-                value="Invasive" style="width: auto;"> 3. Invasive</label>
-            <label style="display: flex; align-items: center; gap: 10px; min-width: 150px;">
-              <input type="radio" name="prev_hb_device" value="Other" style="width: auto;"> 4. Others:
-              <input type="text" name="prev_hb_device_other" style="padding: 5px; height: 30px;" placeholder="Specify">
-            </label>
-          </div>
-        </div>
-      </div>
-
-
-      <!-- ================= SECTION H ================= -->
-
-      <div class="section">
-        <h3>Section H: Haemoglobin Measurement Results (To be filled after testing)</h3>
-
-        <label>23. Device sequence used:</label>
-        <table>
-          <thead>
-            <tr>
-              <th>Option</th>
-              <th>Masimo</th>
-              <th>Hemocue</th>
-              <th>Horiba</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>1</td>
-              <td><input type="radio" name="device_seq_1" value="Masimo"></td>
-              <td><input type="radio" name="device_seq_1" value="Hemocue"></td>
-              <td><input type="radio" name="device_seq_1" value="Horiba"></td>
-            </tr>
-            <tr>
-              <td>2</td>
-              <td><input type="radio" name="device_seq_2" value="Masimo"></td>
-              <td><input type="radio" name="device_seq_2" value="Hemocue"></td>
-              <td><input type="radio" name="device_seq_2" value="Horiba"></td>
-            </tr>
-            <tr>
-              <td>3</td>
-              <td><input type="radio" name="device_seq_3" value="Masimo"></td>
-              <td><input type="radio" name="device_seq_3" value="Hemocue"></td>
-              <td><input type="radio" name="device_seq_3" value="Horiba"></td>
-            </tr>
-          </tbody>
-        </table>
-
-
-        <!-- Masimo Rad-67 -->
-        <h4 class="mt-4 text-primary">Masimo Rad-67 (Non-invasive)</h4>
+        <h4 class="mt-4 text-primary">1) Image-Based AI Hb Estimation</h4>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
           <div>
-            <label>24. Start time:</label>
+            <label>Start Time:</label>
             <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;">
               <input type="time" id="masimo_start_time" name="masimo_start_time" step="1">
               <button type="button" class="time-now-btn" data-target="masimo_start_time">Now</button>
             </div>
           </div>
           <div>
-            <label>25. Reading: _____ g/dL</label>
-            <input type="number" step="0.1" name="masimo_reading" placeholder="Hb value">
+            <label>Device/Model used:</label>
+            <input type="text" name="masimo_device_model" placeholder="Enter device/model">
           </div>
           <div>
-            <label>26. Number of attempts:</label>
-            <div class="option-group" style="display: flex; gap: 20px;">
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="masimo_attempts"
-                  value="1" style="width: auto;"> 1</label>
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="masimo_attempts"
-                  value="2" style="width: auto;"> 2</label>
-              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="masimo_attempts"
-                  value=">=3" style="width: auto;"> ≥3</label>
-            </div>
+            <label>Number of attempts:</label>
+            <input type="number" name="masimo_attempts" min="1" placeholder="Enter attempts">
+          </div>
+          <div>
+            <label>Number of images:</label>
+            <input type="number" name="masimo_image_count" min="1" placeholder="Enter count">
           </div>
           <div style="grid-column: span 2;">
-            <label>27. End time:</label>
+            <label>Difficulty during capture:</label>
+            <div class="option-group" style="display: flex; gap: 20px;">
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="masimo_capture_difficulty"
+                  value="Yes" style="width: auto;"> Yes</label>
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="masimo_capture_difficulty"
+                  value="No" style="width: auto;"> No</label>
+            </div>
+            <label>If yes, specify:</label>
+            <select name="masimo_capture_difficulty_reason">
+              <option value="">Select difficulty</option>
+              <option>Child uncooperative/restless</option>
+              <option>Crying</option>
+              <option>Refusal of eye image capture due to flash</option>
+              <option>Frequent blinking</option>
+              <option>Difficulty keeping eye open</option>
+              <option>Watery eyes</option>
+            </select>
+          </div>
+          <div>
+            <label>End Time:</label>
             <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;">
               <input type="time" id="masimo_end_time" name="masimo_end_time" step="1">
               <button type="button" class="time-now-btn" data-target="masimo_end_time">Now</button>
             </div>
           </div>
+          <div>
+            <label>Smart phone Hb Estimate: _____ g/dL</label>
+            <input type="number" step="0.1" name="masimo_reading" placeholder="Hb value">
+          </div>
         </div>
 
-        <label class="mt-3">28. FLACC Scale (Masimo):</label>
-        <table>
-          <thead>
-            <tr>
-              <th>Component</th>
-              <th>Score</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Face: 0=Relaxed, 1=Occasional grimace/frown, 2=Frequent/constant quivering chin or clenched jaw</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="masimo_flacc_face" class="flacc_masimo" value="0" checked>0</label>
-                  <label><input type="radio" name="masimo_flacc_face" class="flacc_masimo" value="1">1</label>
-                  <label><input type="radio" name="masimo_flacc_face" class="flacc_masimo" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>Legs: 0=Normal/relaxed, 1=Uneasy/restless, 2=Kicking or drawn up</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="masimo_flacc_legs" class="flacc_masimo" value="0" checked>0</label>
-                  <label><input type="radio" name="masimo_flacc_legs" class="flacc_masimo" value="1">1</label>
-                  <label><input type="radio" name="masimo_flacc_legs" class="flacc_masimo" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>Activity: 0=Quiet/lying still, 1=Squirming/shifting/tense, 2=Arched/rigid/jerking</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="masimo_flacc_activity" class="flacc_masimo" value="0" checked>0</label>
-                  <label><input type="radio" name="masimo_flacc_activity" class="flacc_masimo" value="1">1</label>
-                  <label><input type="radio" name="masimo_flacc_activity" class="flacc_masimo" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>Cry: 0=No cry, 1=Moans/whimpers/occasional, 2=Steady crying/screaming/frequent complaints</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="masimo_flacc_cry" class="flacc_masimo" value="0" checked>0</label>
-                  <label><input type="radio" name="masimo_flacc_cry" class="flacc_masimo" value="1">1</label>
-                  <label><input type="radio" name="masimo_flacc_cry" class="flacc_masimo" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>Consolability: 0=Content/relaxed, 1=Reassured by touching/talking, 2=Difficult to console/comfort</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="masimo_flacc_consolability" class="flacc_masimo" value="0" checked>0</label>
-                  <label><input type="radio" name="masimo_flacc_consolability" class="flacc_masimo" value="1">1</label>
-                  <label><input type="radio" name="masimo_flacc_consolability" class="flacc_masimo" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="score">Total score: <input name="masimo_flacc_total" id="masimo_flacc_total" readonly> /10</div>
-
-        <!-- Minimally Invasive POC Device -->
-        <h4 class="mt-5 text-success">Minimally Invasive POC Device</h4>
+        <h4 class="mt-5 text-success">2. Minimally-Invasive 1 NeoDocs Device</h4>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
           <div>
-            <label>29. Start time:</label>
+            <label>Start time:</label>
             <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;">
               <input type="time" id="poc_start_time" name="poc_start_time" step="1">
               <button type="button" class="time-now-btn" data-target="poc_start_time">Now</button>
             </div>
           </div>
           <div>
-            <label>30. Capillary Hb value: _____ g/dL</label>
+            <label>Hb value: _____ g/dL</label>
             <input type="number" step="0.1" name="poc_hb_value" placeholder="Hb value">
           </div>
           <div>
-            <label>31. Number of attempts:</label>
+            <label>Attempts:</label>
             <div class="option-group" style="display: flex; gap: 20px;">
               <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="poc_attempts"
                   value="1" style="width: auto;"> 1</label>
@@ -1139,93 +1044,122 @@
             </div>
           </div>
           <div>
-            <label>32. End time:</label>
+            <label>End time:</label>
             <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;">
               <input type="time" id="poc_end_time" name="poc_end_time" step="1">
               <button type="button" class="time-now-btn" data-target="poc_end_time">Now</button>
             </div>
           </div>
+          <div style="grid-column: span 2;">
+            <label>Difficulty in blood collection / drop out / not cooperative:</label>
+            <div class="option-group" style="display: flex; gap: 20px;">
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="poc_collection_difficulty"
+                  value="Yes" style="width: auto;"> Yes</label>
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="poc_collection_difficulty"
+                  value="No" style="width: auto;"> No</label>
+            </div>
+          </div>
         </div>
 
-        <label class="mt-3">33. FLACC Scale (POC):</label>
-        <table>
-          <thead>
-            <tr>
-              <th>Component</th>
-              <th>Score</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Face: 0=Relaxed, 1=Occasional grimace/frown, 2=Frequent/constant quivering chin or clenched jaw</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="poc_flacc_face" class="flacc_poc" value="0" checked>0</label>
-                  <label><input type="radio" name="poc_flacc_face" class="flacc_poc" value="1">1</label>
-                  <label><input type="radio" name="poc_flacc_face" class="flacc_poc" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>Legs: 0=Normal/relaxed, 1=Uneasy/restless, 2=Kicking or drawn up</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="poc_flacc_legs" class="flacc_poc" value="0" checked>0</label>
-                  <label><input type="radio" name="poc_flacc_legs" class="flacc_poc" value="1">1</label>
-                  <label><input type="radio" name="poc_flacc_legs" class="flacc_poc" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>Activity: 0=Quiet/lying still, 1=Squirming/shifting/tense, 2=Arched/rigid/jerking</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="poc_flacc_activity" class="flacc_poc" value="0" checked>0</label>
-                  <label><input type="radio" name="poc_flacc_activity" class="flacc_poc" value="1">1</label>
-                  <label><input type="radio" name="poc_flacc_activity" class="flacc_poc" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>Cry: 0=No cry, 1=Moans/whimpers/occasional, 2=Steady crying/screaming/frequent complaints</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="poc_flacc_cry" class="flacc_poc" value="0" checked>0</label>
-                  <label><input type="radio" name="poc_flacc_cry" class="flacc_poc" value="1">1</label>
-                  <label><input type="radio" name="poc_flacc_cry" class="flacc_poc" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>Consolability: 0=Content/relaxed, 1=Reassured by touching/talking, 2=Difficult to console/comfort</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="poc_flacc_consolability" class="flacc_poc" value="0" checked>0</label>
-                  <label><input type="radio" name="poc_flacc_consolability" class="flacc_poc" value="1">1</label>
-                  <label><input type="radio" name="poc_flacc_consolability" class="flacc_poc" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="score">Total score: <input name="poc_flacc_total" id="poc_flacc_total" readonly> /10</div>
-
-        <!-- Reference (Laboratory) -->
-        <h4 class="mt-5 text-warning">Reference (Laboratory)</h4>
+        <h4 class="mt-5 text-success">3. Minimally-Invasive 2 True Nord Hb Device</h4>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
           <div>
-            <label>34. Start time:</label>
+            <label>Start time:</label>
+            <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;">
+              <input type="time" id="true_nord_start_time" name="true_nord_start_time" step="1">
+              <button type="button" class="time-now-btn" data-target="true_nord_start_time">Now</button>
+            </div>
+          </div>
+          <div>
+            <label>Hb value: _____ g/dL</label>
+            <input type="number" step="0.1" name="true_nord_hb_value" placeholder="Hb value">
+          </div>
+          <div>
+            <label>Attempts:</label>
+            <div class="option-group" style="display: flex; gap: 20px;">
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="true_nord_attempts"
+                  value="1" style="width: auto;"> 1</label>
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="true_nord_attempts"
+                  value="2" style="width: auto;"> 2</label>
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="true_nord_attempts"
+                  value=">=3" style="width: auto;"> ≥3</label>
+            </div>
+          </div>
+          <div>
+            <label>End time:</label>
+            <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;">
+              <input type="time" id="true_nord_end_time" name="true_nord_end_time" step="1">
+              <button type="button" class="time-now-btn" data-target="true_nord_end_time">Now</button>
+            </div>
+          </div>
+          <div style="grid-column: span 2;">
+            <label>Difficulty in blood collection / drop out / not cooperative:</label>
+            <div class="option-group" style="display: flex; gap: 20px;">
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="true_nord_collection_difficulty"
+                  value="Yes" style="width: auto;"> Yes</label>
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="true_nord_collection_difficulty"
+                  value="No" style="width: auto;"> No</label>
+            </div>
+          </div>
+        </div>
+
+        <h4 class="mt-5 text-success">4. Minimally-Invasive 3 Protec Promea Device</h4>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+          <div>
+            <label>Start time:</label>
+            <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;">
+              <input type="time" id="protec_start_time" name="protec_start_time" step="1">
+              <button type="button" class="time-now-btn" data-target="protec_start_time">Now</button>
+            </div>
+          </div>
+          <div>
+            <label>Hb value: _____ g/dL</label>
+            <input type="number" step="0.1" name="protec_hb_value" placeholder="Hb value">
+          </div>
+          <div>
+            <label>Attempts:</label>
+            <div class="option-group" style="display: flex; gap: 20px;">
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="protec_attempts"
+                  value="1" style="width: auto;"> 1</label>
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="protec_attempts"
+                  value="2" style="width: auto;"> 2</label>
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="protec_attempts"
+                  value=">=3" style="width: auto;"> ≥3</label>
+            </div>
+          </div>
+          <div>
+            <label>End time:</label>
+            <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;">
+              <input type="time" id="protec_end_time" name="protec_end_time" step="1">
+              <button type="button" class="time-now-btn" data-target="protec_end_time">Now</button>
+            </div>
+          </div>
+          <div style="grid-column: span 2;">
+            <label>Difficulty in blood collection / drop out / not cooperative:</label>
+            <div class="option-group" style="display: flex; gap: 20px;">
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="protec_collection_difficulty"
+                  value="Yes" style="width: auto;"> Yes</label>
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="protec_collection_difficulty"
+                  value="No" style="width: auto;"> No</label>
+            </div>
+          </div>
+        </div>
+
+        <h4 class="mt-5 text-warning">5. Reference (Laboratory)</h4>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+          <div>
+            <label>Start time:</label>
             <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;">
               <input type="time" id="lab_start_time" name="lab_start_time" step="1">
               <button type="button" class="time-now-btn" data-target="lab_start_time">Now</button>
             </div>
           </div>
           <div>
-            <label>35. Venous Hb value (ABX Micros ES 60): _____ g/dL</label>
+            <label>Venous Hb value (ABX Micros ES 60): _____ g/dL</label>
             <input type="number" step="0.1" name="lab_hb_value" placeholder="Hb value">
           </div>
           <div>
-            <label>36. Number of attempts:</label>
+            <label>Number of attempts:</label>
             <div class="option-group" style="display: flex; gap: 20px;">
               <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="lab_attempts"
                   value="1" style="width: auto;"> 1</label>
@@ -1236,124 +1170,56 @@
             </div>
           </div>
           <div>
-            <label>37. End time:</label>
+            <label>End time:</label>
             <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;">
               <input type="time" id="lab_end_time" name="lab_end_time" step="1">
               <button type="button" class="time-now-btn" data-target="lab_end_time">Now</button>
             </div>
           </div>
         </div>
+      </div>
 
-        <label class="mt-3">38. FLACC Scale (Lab):</label>
-        <table>
-          <thead>
-            <tr>
-              <th>Component</th>
-              <th>Score</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Face: 0=Relaxed, 1=Occasional grimace/frown, 2=Frequent/constant quivering chin or clenched jaw</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="lab_flacc_face" class="flacc_lab" value="0" checked>0</label>
-                  <label><input type="radio" name="lab_flacc_face" class="flacc_lab" value="1">1</label>
-                  <label><input type="radio" name="lab_flacc_face" class="flacc_lab" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>Legs: 0=Normal/relaxed, 1=Uneasy/restless, 2=Kicking or drawn up</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="lab_flacc_legs" class="flacc_lab" value="0" checked>0</label>
-                  <label><input type="radio" name="lab_flacc_legs" class="flacc_lab" value="1">1</label>
-                  <label><input type="radio" name="lab_flacc_legs" class="flacc_lab" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>Activity: 0=Quiet/lying still, 1=Squirming/shifting/tense, 2=Arched/rigid/jerking</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="lab_flacc_activity" class="flacc_lab" value="0" checked>0</label>
-                  <label><input type="radio" name="lab_flacc_activity" class="flacc_lab" value="1">1</label>
-                  <label><input type="radio" name="lab_flacc_activity" class="flacc_lab" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>Cry: 0=No cry, 1=Moans/whimpers/occasional, 2=Steady crying/screaming/frequent complaints</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="lab_flacc_cry" class="flacc_lab" value="0" checked>0</label>
-                  <label><input type="radio" name="lab_flacc_cry" class="flacc_lab" value="1">1</label>
-                  <label><input type="radio" name="lab_flacc_cry" class="flacc_lab" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>Consolability: 0=Content/relaxed, 1=Reassured by touching/talking, 2=Difficult to console/comfort</td>
-              <td>
-                <div class="flacc-options">
-                  <label><input type="radio" name="lab_flacc_consolability" class="flacc_lab" value="0" checked>0</label>
-                  <label><input type="radio" name="lab_flacc_consolability" class="flacc_lab" value="1">1</label>
-                  <label><input type="radio" name="lab_flacc_consolability" class="flacc_lab" value="2">2</label>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="score">Total score: <input name="lab_flacc_total" id="lab_flacc_total" readonly> /10</div>
+      <!-- ================= SECTION H ================= -->
+      <div class="section">
+        <h3>Section H: Data Validation & Outcome</h3>
 
+        <label>Participant cooperative?</label>
+        <div class="option-group" style="display: flex; gap: 20px;">
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="participant_cooperative"
+              value="Yes" style="width: auto;"> Yes</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="participant_cooperative"
+              value="No" style="width: auto;"> No</label>
+        </div>
+
+        <label>Data collected completely?</label>
+        <div class="option-group" style="display: flex; gap: 20px;">
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="data_collected_completely"
+              value="Yes" style="width: auto;"> Yes</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="data_collected_completely"
+              value="No" style="width: auto;"> No</label>
+        </div>
+
+        <label>Final status:</label>
+        <div class="option-group" style="display: flex; gap: 20px;">
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="final_status"
+              value="Completed" style="width: auto;"> Completed</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="final_status"
+              value="Incomplete" style="width: auto;"> Incomplete</label>
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="final_status"
+              value="Withdrawn" style="width: auto;"> Withdrawn</label>
+        </div>
+
+        <label>Reason:</label>
+        <input type="text" name="final_status_reason" placeholder="Enter reason if applicable">
       </div>
 
       <!-- ================= SECTION I ================= -->
       <div class="section">
-        <h3>Section I: Parental Acceptability (Exit Questions)</h3>
-
-        <table>
-          <thead>
-            <tr>
-              <th>No.</th>
-              <th>Statement</th>
-              <th>Masimo</th>
-              <th>Hemocue</th>
-              <th>Horiba</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% set statements = [
-            (39, 'I was comfortable with this Hb test for my child'),
-            (40, 'My child appeared calm during this test'),
-            (41, 'This test caused pain or distress to my child'),
-            (42, 'I believe this test is safe for young children'),
-            (43, 'Which test was completed quickly?'),
-            (44, 'Which test is acceptable for children aged 3–5 years'),
-            (45, 'I would allow this test again for my child'),
-            (46, 'Which test do you recommend to other parents?')
-            ] %}
-            {% for no, text in statements %}
-            <tr>
-              <td>{{ no }}</td>
-              <td>{{ text }}</td>
-              <td><input type="checkbox" name="parent_q_{{ no }}" value="Masimo"></td>
-              <td><input type="checkbox" name="parent_q_{{ no }}" value="Hemocue"></td>
-              <td><input type="checkbox" name="parent_q_{{ no }}" value="Horiba"></td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-
-      <!-- ================= SECTION J ================= -->
-      <div class="section">
-        <h3>Section J: Referral & Action Taken</h3>
+        <h3>Section I: Referral & Action</h3>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
           <div>
-            <label>47. Child classified as:</label>
+            <label>Child classified:</label>
             <select id="child_classification" name="child_classification">
               <option value=""></option>
               <option>Anaemic</option>
@@ -1361,37 +1227,29 @@
             </select>
           </div>
           <div>
-            <label>48. Dose of IFA (Formula = 3*body weight/20 per day):</label>
+            <label>IFA Dose:</label>
             <input type="text" id="ifa_dose" name="ifa_dose" placeholder="Calculated dose" readonly>
           </div>
           <div>
-            <label>49. Referral advised?</label>
-            <select name="referral_advised">
-              <option>Yes</option>
-              <option>No</option>
-            </select>
-          </div>
-          <div>
-            <label>50. Referral destination (Multiple options):</label>
-            <div class="option-group">
-              <label><input type="checkbox" name="referral_destination" value="PHC"> PHC</label>
-              <label><input type="checkbox" name="referral_destination" value="UHC"> UHC</label>
-              <label><input type="checkbox" name="referral_destination" value="Govt. Hospital"> Govt. Hospital</label>
-              <label><input type="checkbox" name="referral_destination" value="Anganwadi"> Anganwadi</label>
-              <label><input type="checkbox" name="referral_destination" value="Private clinic"> Private clinic</label>
-              <label><input type="checkbox" name="referral_destination" value="Other"> Other</label>
+            <label>Referral given:</label>
+            <div class="option-group" style="display: flex; gap: 20px;">
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="referral_advised"
+                  value="Yes" style="width: auto;"> Yes</label>
+              <label style="display: flex; align-items: center; gap: 8px;"><input type="radio" name="referral_advised"
+                  value="No" style="width: auto;"> No</label>
             </div>
           </div>
         </div>
+      </div>
 
-        <div class="mt-3">
-          <label>Referral destination (Others specify):</label>
-          <input type="text" name="referral_other" placeholder="Specify if other">
-        </div>
+      <!-- ================= SECTION J ================= -->
+      <div class="section">
+        <h3>Section J: Investigator Declaration</h3>
+        <p>I confirm that the information recorded is accurate and complete to the best of my knowledge.</p>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;" class="mt-4">
           <div>
-            <label>Investigator Signature:</label>
+            <label>Signature:</label>
             <input type="text" name="investigator_signature" placeholder="Name/Signature">
           </div>
           <div>
