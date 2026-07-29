@@ -1,10 +1,18 @@
+# Web framework
 flask
-pandas
-openpyxl
-barcode
-python-barcode
-flask-sqlalchemy
-pymysql
-cryptography
+flask-cors
+flask-talisman
+
+# Environment & security (password hashes via werkzeug, bundled with Flask)
 python-dotenv
 
+# Data handling & exports
+pandas
+openpyxl
+
+# Barcode generation (profiles)
+python-barcode
+Pillow
+
+# Production server (Linux deployment)
+gunicorn

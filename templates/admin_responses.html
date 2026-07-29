@@ -577,8 +577,8 @@
           <i class="fas fa-clipboard-list"></i>
         </div>
         <div class="title-text">
-          <h2>Questionnaire Responses</h2>
-          <p><i class="fas fa-database"></i> View and manage all survey submissions</p>
+          <h2>{{ questionnaire_name | default('SMART') }} Questionnaire Responses</h2>
+          <p><i class="fas fa-database"></i> View {{ questionnaire_name | default('SMART') }} survey submissions</p>
         </div>
       </div>
       <div class="toolbar">
@@ -587,10 +587,10 @@
             <i class="fas fa-download"></i> Download Responses
           </button>
           <div class="dropdown-menu">
-            <a class="dropdown-item" href="/admin/download/responses.xlsx">
+            <a class="dropdown-item" href="/admin/download/{{ download_prefix | default('responses') }}.xlsx">
               <i class="fas fa-file-excel"></i> Download Excel
             </a>
-            <a class="dropdown-item" href="/admin/download/responses.csv">
+            <a class="dropdown-item" href="/admin/download/{{ download_prefix | default('responses') }}.csv">
               <i class="fas fa-file-csv"></i> Download CSV
             </a>
           </div>
@@ -614,7 +614,7 @@
     </div>
 
     <!-- search form -->
-    <form method="GET" action="/admin/responses">
+    <form method="GET" action="{{ responses_url | default('/admin/responses') }}">
       <div class="search-section">
         <div class="search-wrapper">
           <i class="fas fa-search"></i>
@@ -623,7 +623,7 @@
             <button class="btn btn-search" type="submit">
               <i class="fas fa-search"></i> Search
             </button>
-            <a class="btn btn-reset" href="/admin/responses">
+            <a class="btn btn-reset" href="{{ responses_url | default('/admin/responses') }}">
               <i class="fas fa-undo"></i> Reset
             </a>
           </div>
@@ -651,7 +651,7 @@
         <table>
           <thead>
             <tr>
-              <th>Actions</th>
+              {% if can_manage | default(true) %}<th>Actions</th>{% endif %}
               {% for key in headers %}
                 <th>{{ key.replace('_', ' ').title() }}</th>
               {% endfor %}
@@ -661,7 +661,7 @@
             {% for row in data %}
               <tr>
                 <!-- Action buttons -->
-                <td class="action-cell">
+                {% if can_manage | default(true) %}<td class="action-cell">
                   <a class="btn btn-edit" href="/admin/edit-response/{{ row['response_id'] }}">
                     <i class="fas fa-edit"></i> Edit Response
                   </a>
@@ -671,7 +671,7 @@
                       <i class="fas fa-trash-alt"></i> Delete
                     </button>
                   </form>
-                </td>
+                </td>{% endif %}
 
                 <!-- Response data fields -->
                 {% for key in headers %}

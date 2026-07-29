@@ -547,6 +547,7 @@
 </head>
 
 <body>
+  <link rel="stylesheet" href="{{ url_for('static', filename='cream-theme.css') }}">
 
   <header>
     <div class="brand">
@@ -623,8 +624,8 @@
           </div>
         </div>
 
-        <!-- main CTA (no change to href) -->
-        <a class="btn" href="{{ url_for('investigator_login', next=url_for('form')) }}">
+        <!-- Questionnaire choice is shown after investigator authentication. -->
+        <a class="btn" href="{{ url_for('investigator_login', next=url_for('questionnaire_selection')) }}">
           <span>Start survey</span>
           <i class="fas fa-arrow-right"></i>
         </a>

@@ -26,9 +26,6 @@ else:
 
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), ".env"))
-import logging
-logging.warning("ADMIN USER: %s", os.getenv("ADMIN_USERNAME"))
-logging.warning("ADMIN HASH: %s", os.getenv("ADMIN_PASSWORD_HASH"))
 # --------------------------------------------------
 # App setup
 # --------------------------------------------------
@@ -155,6 +152,8 @@ RESPONSE_CSV = os.path.join(BASE_DIR, "responses.csv")
 RESPONSE_HISTORY_CSV = os.path.join(BASE_DIR, "responses_history.csv")
 PROFILE_XLSX = os.path.join(BASE_DIR, "profiles.xlsx")
 RESPONSE_XLSX = os.path.join(BASE_DIR, "responses.xlsx")
+VALCAP_RESPONSE_CSV = os.path.join(BASE_DIR, "valcap_responses.csv")
+VALCAP_RESPONSE_XLSX = os.path.join(BASE_DIR, "valcap_responses.xlsx")
 LINKED_CSV = os.path.join(BASE_DIR, "linked_data.csv")
 LINKED_XLSX = os.path.join(BASE_DIR, "linked_data.xlsx")
 AUDIT_LOG_CSV = os.path.join(BASE_DIR, "investigator_audit_log.csv")
@@ -245,6 +244,28 @@ def extract_response_question_fields():
 
 RESPONSE_FORM_FIELDS = extract_response_question_fields()
 RESPONSE_FIELDS = RESPONSE_METADATA_FIELDS + RESPONSE_FORM_FIELDS
+# The VALCAP schema mirrors the supplied Field Questionnaire and is deliberately
+# independent of SMART's dynamically derived form schema.
+VALCAP_RESPONSE_FIELDS = RESPONSE_METADATA_FIELDS + [
+    "study_id", "participant_name", "study_date", "height_cms", "weight_kgs", "mobile_no",
+    "school_anganwadi_name", "location_type", "investigator_name", "child_id_code", "dob",
+    "age_completed", "sex", "birth_order", "siblings_count", "family_type", "family_members_total",
+    "religion", "religion_other", "social_category", "edu_head_family", "edu_head_score",
+    "occupation_head_family", "occupation_head_score", "monthly_income", "monthly_income_score",
+    "kuppuswamy_total_score", "ses_class", "low_birth_weight", "chronic_illness",
+    "chronic_illness_specify", "worm_infestation", "deworming_tablet", "iron_supplementation",
+    "diet_type", "freq_green_leafy", "freq_jaggery", "freq_dates", "freq_eggs", "freq_meat",
+    "freq_fruits", "hb_previously_tested", "previous_hb_result", "previous_hb_device",
+    "device_sequence", "masimo_start_time", "masimo_reading", "masimo_attempts", "masimo_end_time",
+    "poc_start_time", "poc_hb_value", "poc_attempts", "poc_end_time", "lab_start_time",
+    "lab_hb_value", "lab_attempts", "lab_end_time",
+    "masimo_flacc_face", "masimo_flacc_legs", "masimo_flacc_activity", "masimo_flacc_cry", "masimo_flacc_consolability", "masimo_flacc_total",
+    "poc_flacc_face", "poc_flacc_legs", "poc_flacc_activity", "poc_flacc_cry", "poc_flacc_consolability", "poc_flacc_total",
+    "lab_flacc_face", "lab_flacc_legs", "lab_flacc_activity", "lab_flacc_cry", "lab_flacc_consolability", "lab_flacc_total",
+    "parent_q_39", "parent_q_40", "parent_q_41", "parent_q_42", "parent_q_43", "parent_q_44", "parent_q_45", "parent_q_46",
+    "child_classification", "ifa_dose", "referral_advised", "referral_destination", "referral_destination_other",
+    "investigator_signature", "referral_date",
+]
 HORIBA_RESULT_FIELDS = [
     "MPV",
     "PDW",
@@ -353,6 +374,11 @@ def update_excel_files():
             response_df = pd.DataFrame(normalized_rows, columns=RESPONSE_FIELDS).fillna("")
             with pd.ExcelWriter(RESPONSE_XLSX, engine="openpyxl") as writer:
                 response_df.to_excel(writer, sheet_name="Responses", index=False)
+        if os.path.exists(VALCAP_RESPONSE_CSV):
+            valcap_rows = normalize_valcap_response_storage(write_back=True)
+            valcap_df = pd.DataFrame(valcap_rows, columns=VALCAP_RESPONSE_FIELDS).fillna("")
+            with pd.ExcelWriter(VALCAP_RESPONSE_XLSX, engine="openpyxl") as writer:
+                valcap_df.to_excel(writer, sheet_name="VALCAP Responses", index=False)
         if os.path.exists(RESPONSE_SAVE_AUDIT_CSV):
             audit_xlsx = os.path.join(BASE_DIR, "response_save_audit.xlsx")
             audit_rows = sort_rows_by_timestamp(
@@ -639,6 +665,36 @@ def normalize_response_storage(rows=None, write_back=False):
     if write_back:
         write_dict_list_to_csv(RESPONSE_CSV, normalized_rows, RESPONSE_FIELDS)
     return normalized_rows
+
+
+def sanitize_valcap_response_row(row):
+    """Keep VALCAP records isolated from SMART's schema and normalizers."""
+    clean_row = {key: row.get(key, "") for key in VALCAP_RESPONSE_FIELDS}
+    clean_row["profile_id"] = normalize_profile_id_value(clean_row.get("profile_id", ""))
+    clean_row["study_id"] = clean_row["profile_id"]
+    if not (clean_row.get("response_id", "") or "").strip():
+        clean_row["response_id"] = str(uuid.uuid4())
+    return clean_row
+
+
+def normalize_valcap_response_storage(rows=None, write_back=False):
+    rows = rows if rows is not None else read_csv_as_dict_list(VALCAP_RESPONSE_CSV)
+    normalized_rows = [sanitize_valcap_response_row(row) for row in rows]
+    if write_back:
+        write_dict_list_to_csv(VALCAP_RESPONSE_CSV, normalized_rows, VALCAP_RESPONSE_FIELDS)
+    return normalized_rows
+
+
+def upsert_valcap_response_row(rows, row):
+    """One resumable VALCAP response per profile, independent of SMART records."""
+    profile_id = normalize_profile_id_value(row.get("profile_id", ""))
+    for index, existing in enumerate(rows):
+        if normalize_profile_id_value(existing.get("profile_id", "")) == profile_id:
+            row["response_id"] = existing.get("response_id") or row["response_id"]
+            rows[index] = row
+            return rows
+    rows.append(row)
+    return rows
 
 
 def rewrite_responses_in_submitted_order(newest_first=False):
@@ -1046,6 +1102,22 @@ def _calculate_age_years(dob):
     return years
 
 
+def is_age_eligible(dob, as_of=None):
+    """Eligible from the 3rd birthday through the 5th birthday, inclusive."""
+    try:
+        birth = datetime.strptime((dob or "").strip(), "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return False
+    today = as_of or datetime.now().date()
+    try:
+        third_birthday = birth.replace(year=birth.year + 3)
+        fifth_birthday = birth.replace(year=birth.year + 5)
+    except ValueError:  # 29 February in a non-leap anniversary year
+        third_birthday = birth.replace(year=birth.year + 3, day=28)
+        fifth_birthday = birth.replace(year=birth.year + 5, day=28)
+    return third_birthday <= today <= fifth_birthday
+
+
 def generate_profile_id(name, surname, dob, gender, school, location):
     # Requested format:
     # Name first letter + Surname first letter + DOB(DDMMYY) + Gender first letter + School first 2 letters + Location first letter
@@ -1227,6 +1299,16 @@ def dashboard():
     return render_template("dashboard.html")
 
 
+@app.route("/questionnaire-selection")
+def questionnaire_selection():
+    """The only new step in the existing participant questionnaire flow."""
+    if not session.get("profile_id"):
+        return redirect(url_for("login"))
+    if not investigator_required():
+        return redirect(url_for("investigator_login", next=url_for("questionnaire_selection")))
+    return render_template("questionnaire_selection.html")
+
+
 @app.route("/profile", methods=["GET", "POST"])
 def profile():
     form_data = {}
@@ -1256,8 +1338,8 @@ def profile():
         age_years = _calculate_age_years(profile_row["dob"])
         if age_years is None:
             return render_template("profile.html", error_message="Invalid DOB. Please enter a valid date of birth.", form_data=form_data)
-        if age_years not in [3, 4, 5]:
-            return render_template("profile.html", error_message="Only ages 3, 4, and 5 are allowed.", form_data=form_data)
+        if not is_age_eligible(profile_row["dob"]):
+            return render_template("profile.html", error_message="Only children aged 3 years through exactly 5 years are allowed.", form_data=form_data)
 
         try:
             with locked_file_access(PROFILE_CSV, mode="a+"):
@@ -1381,7 +1463,6 @@ def form():
                 answers[key] = "; ".join([str(v).strip() for v in values if str(v).strip()])
 
         submit_action = (answers.pop("submit_action", "submit_questionnaire") or "").strip()
-
         def normalize_single_text(value):
             parts = [p.strip() for p in str(value or "").split(";") if p.strip()]
             if not parts:
@@ -1462,6 +1543,65 @@ def form():
         profile_id=profile_id,
         today_date=now.strftime("%Y-%m-%d"),
         current_datetime=now.strftime("%Y-%m-%d %H:%M:%S"),
+        saved_answers=saved_answers,
+    )
+
+
+@app.route("/valcap", methods=["GET", "POST"])
+def valcap_form():
+    """VALCAP is intentionally self-contained: its own fields, CSV and Excel export."""
+    profile_id = (session.get("profile_id") or "").strip().upper()
+    if not profile_id:
+        return redirect(url_for("login"))
+
+    profile = find_profile_by_id(profile_id)
+    if not profile:
+        session.pop("profile_id", None)
+        session.pop("scanned_profile", None)
+        return redirect(url_for("login"))
+    if not investigator_required():
+        return redirect(url_for("investigator_login", next=url_for("valcap_form")))
+
+    if request.method == "POST":
+        answers = request.form.to_dict()
+        submit_action = (answers.pop("submit_action", "submit_questionnaire") or "").strip()
+        answers.update({
+            "profile_id": profile_id,
+            "study_id": profile_id,
+            "participant_name": profile_display_name(profile),
+            "investigator_name": (
+                answers.get("investigator_name", "").strip()
+                or (session.get("investigator_username") or "").strip()
+            ),
+            "submitted_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        })
+        response_row = sanitize_valcap_response_row(answers)
+        with locked_file_access(VALCAP_RESPONSE_CSV, mode="a+"):
+            rows = normalize_valcap_response_storage()
+            rows = upsert_valcap_response_row(rows, response_row)
+            write_dict_list_to_csv(VALCAP_RESPONSE_CSV, rows, VALCAP_RESPONSE_FIELDS)
+        update_excel_files()
+
+        if submit_action == "save_progress":
+            flash("VALCAP progress saved successfully.", "success")
+            return redirect(url_for("valcap_form"))
+        return redirect(url_for("dashboard"))
+
+    saved_answers = {}
+    for row in normalize_valcap_response_storage():
+        if (row.get("profile_id", "") or "").strip().upper() == profile_id:
+            saved_answers = dict(row)
+            break
+    for key in ["response_id", "profile_id", "submitted_at", "submit_action"]:
+        saved_answers.pop(key, None)
+
+    now = datetime.now()
+    return render_template(
+        "valcap_form.html",
+        profile=profile,
+        profile_id=profile_id,
+        investigator_username=(session.get("investigator_username") or "").strip(),
+        today_date=now.strftime("%Y-%m-%d"),
         saved_answers=saved_answers,
     )
 
@@ -1597,7 +1737,7 @@ def admin_login():
             username_norm == (admin_user or "").strip().casefold() and check_password_hash(admin_pass_hash, password)
             for admin_user, admin_pass_hash in admin_creds
 )
-        if username == "admin" and password == "admin123":
+        if valid:
             session["admin_logged_in"] = True
             session["admin_username"] = username
             return redirect(url_for("admin_dashboard"))
@@ -1655,7 +1795,14 @@ def admin_profiles():
         return redirect(url_for("admin_login"))
 
     q = request.args.get("q", "").strip().upper()
-    data = sort_profile_rows_by_created_at(normalize_profile_storage(write_back=True), newest_first=True)
+    smart_profile_ids = {
+        (row.get("profile_id", "") or "").strip().upper()
+        for row in normalize_response_storage(write_back=True)
+    }
+    data = [
+        row for row in sort_profile_rows_by_created_at(normalize_profile_storage(write_back=True), newest_first=True)
+        if (row.get("profile_id", "") or "").strip().upper() in smart_profile_ids
+    ]
 
     if q:
         data = [r for r in data if r.get("profile_id", "").strip().upper() == q]
@@ -1663,7 +1810,27 @@ def admin_profiles():
     for row in data:
         row["barcode_path"] = ensure_barcode_image(row.get("profile_id", ""))
 
-    return render_template("admin_profiles.html", data=data, q=q)
+    return render_template("admin_profiles.html", data=data, q=q, questionnaire_name="SMART", profiles_url=url_for("admin_profiles"))
+
+
+@app.route("/admin/valcap-profiles")
+def admin_valcap_profiles():
+    if not admin_required():
+        return redirect(url_for("admin_login"))
+    q = request.args.get("q", "").strip().upper()
+    valcap_profile_ids = {
+        (row.get("profile_id", "") or "").strip().upper()
+        for row in normalize_valcap_response_storage(write_back=True)
+    }
+    data = [
+        row for row in sort_profile_rows_by_created_at(normalize_profile_storage(write_back=True), newest_first=True)
+        if (row.get("profile_id", "") or "").strip().upper() in valcap_profile_ids
+    ]
+    if q:
+        data = [row for row in data if (row.get("profile_id", "") or "").strip().upper() == q]
+    for row in data:
+        row["barcode_path"] = ensure_barcode_image(row.get("profile_id", ""))
+    return render_template("admin_profiles.html", data=data, q=q, questionnaire_name="VALCAP", profiles_url=url_for("admin_valcap_profiles"))
 
 
 # --------------------------------------------------
@@ -1676,7 +1843,7 @@ def admin_responses():
 
     data = sort_response_rows_by_submitted_at(normalize_response_storage(write_back=True), newest_first=True)
     if not data:
-        return render_template("admin_responses.html", data=[], q="", headers=RESPONSE_FIELDS)
+        return render_template("admin_responses.html", data=[], q="", headers=RESPONSE_FIELDS, questionnaire_name="SMART", responses_url=url_for("admin_responses"), download_prefix="responses", can_manage=True)
 
     response_headers = RESPONSE_FIELDS
 
@@ -1685,7 +1852,18 @@ def admin_responses():
     if q:
         data = [r for r in data if r.get("profile_id", "").strip().upper() == q]
 
-    return render_template("admin_responses.html", data=data, q=q, headers=response_headers)
+    return render_template("admin_responses.html", data=data, q=q, headers=response_headers, questionnaire_name="SMART", responses_url=url_for("admin_responses"), download_prefix="responses", can_manage=True)
+
+
+@app.route("/admin/valcap-responses")
+def admin_valcap_responses():
+    if not admin_required():
+        return redirect(url_for("admin_login"))
+    data = sort_response_rows_by_submitted_at(normalize_valcap_response_storage(write_back=True), newest_first=True)
+    q = request.args.get("q", "").strip().upper()
+    if q:
+        data = [row for row in data if (row.get("profile_id", "") or "").strip().upper() == q]
+    return render_template("admin_responses.html", data=data, q=q, headers=VALCAP_RESPONSE_FIELDS, questionnaire_name="VALCAP", responses_url=url_for("admin_valcap_responses"), download_prefix="valcap_responses", can_manage=False)
 
 
 @app.route("/admin/investigator-audit")
@@ -1893,6 +2071,8 @@ def admin_download(filename):
         "responses.csv": RESPONSE_CSV,
         "profiles.xlsx": PROFILE_XLSX,
         "responses.xlsx": RESPONSE_XLSX,
+        "valcap_responses.csv": VALCAP_RESPONSE_CSV,
+        "valcap_responses.xlsx": VALCAP_RESPONSE_XLSX,
         "linked_data.csv": LINKED_CSV,
         "linked_data.xlsx": LINKED_XLSX,
         "investigator_audit_log.csv": AUDIT_LOG_CSV,
@@ -1904,6 +2084,13 @@ def admin_download(filename):
         return "File not allowed"
 
     path = allowed_files[filename]
+    if filename in ["valcap_responses.csv", "valcap_responses.xlsx"]:
+        # Make empty exports downloadable with their correct, independent headers.
+        if not os.path.exists(VALCAP_RESPONSE_CSV):
+            write_dict_list_to_csv(VALCAP_RESPONSE_CSV, [], VALCAP_RESPONSE_FIELDS)
+        normalize_valcap_response_storage(write_back=True)
+        update_excel_files()
+
     if not os.path.exists(path):
         return "File not found"
 
@@ -2182,8 +2369,8 @@ def api_create_profile():
     age_years = _calculate_age_years(profile_row["dob"])
     if age_years is None:
         return jsonify({"error": "Invalid DOB"}), 400
-    if age_years not in [3, 4, 5]:
-        return jsonify({"error": "Only ages 3, 4, and 5 are allowed."}), 400
+    if not is_age_eligible(profile_row["dob"]):
+        return jsonify({"error": "Only children aged 3 years through exactly 5 years are allowed."}), 400
 
     try:
         with locked_file_access(PROFILE_CSV, mode="a+"):

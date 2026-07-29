@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VALCAP Field Questionnaire</title>
+  <style nonce="{{ csp_nonce() }}">
+    :root { --ink:#3d3226; --muted:#756556; --ivory:#fffdf8; --cream:#f7f0e4; --beige:#e9d7bd; --gold:#a77b47; --gold-dark:#75512d; --line:#e4d4bb; --soft:#fbf5eb; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; padding:28px 18px 56px; font:15px/1.45 Arial,sans-serif; color:var(--ink); background:radial-gradient(circle at 8% 4%,#fffdf8 0,transparent 32%),linear-gradient(135deg,#f4e7d2,#e7cfaf); }
+    .wrap { max-width:1120px; margin:auto; }
+    .hero { padding:30px 34px; border:1px solid #ead9bf; border-radius:24px; background:rgba(255,253,248,.91); box-shadow:0 16px 38px #6d4a241c; }
+    .eyebrow { display:block; color:var(--gold); font-size:.74rem; font-weight:bold; letter-spacing:.16em; }
+    h1 { margin:7px 0 6px; font:700 clamp(1.8rem,4vw,2.55rem) Georgia,serif; }
+    .hero p { margin:0; color:var(--muted); }
+    .meta { display:flex; flex-wrap:wrap; gap:9px; margin-top:18px; }
+    .meta span { padding:7px 11px; border-radius:999px; background:var(--cream); color:var(--gold-dark); font-size:.84rem; }
+    .section-nav { display:flex; gap:8px; overflow:auto; padding:20px 2px 12px; }
+    .section-nav a { flex:0 0 auto; padding:8px 12px; border:1px solid var(--line); border-radius:999px; background:var(--ivory); color:var(--gold-dark); text-decoration:none; font-size:.82rem; font-weight:bold; }
+    .section-nav a:hover { background:var(--beige); }
+    .section { margin-top:18px; padding:28px; border:1px solid var(--line); border-radius:20px; background:var(--ivory); box-shadow:0 8px 20px #6d4a240d; scroll-margin-top:12px; }
+    .section-heading { display:flex; align-items:flex-start; gap:13px; padding-bottom:17px; border-bottom:1px solid var(--beige); margin-bottom:20px; }
+    .badge { display:grid; place-items:center; width:34px; height:34px; flex:0 0 auto; border-radius:50%; background:var(--gold); color:#fff; font-weight:bold; }
+    h2 { margin:0; font:700 1.36rem Georgia,serif; }
+    .section-heading p { margin:3px 0 0; color:var(--muted); font-size:.9rem; }
+    h3 { grid-column:1/-1; margin:7px 0 -2px; color:var(--gold-dark); font-size:1rem; }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 18px; }
+    label { display:block; color:#544536; font-size:.9rem; font-weight:bold; }
+    input, select, textarea { width:100%; margin-top:6px; padding:10px 11px; border:1px solid #d9c7aa; border-radius:9px; background:#fffefb; color:var(--ink); font:inherit; outline:none; }
+    input:focus,select:focus,textarea:focus { border-color:var(--gold); box-shadow:0 0 0 3px #a77b4720; }
+    input[readonly] { background:#f2e6d3; color:#6d5d4e; }
+    .wide { grid-column:1/-1; }
+    .hint { grid-column:1/-1; margin:-4px 0 0; color:var(--muted); font-size:.84rem; }
+    .actions { position:sticky; bottom:12px; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:22px; padding:13px; border:1px solid var(--line); border-radius:15px; background:#fffdf8eF; backdrop-filter:blur(8px); box-shadow:0 10px 25px #6d4a2418; }
+    .btn { border:0; border-radius:9px; padding:11px 16px; background:var(--gold-dark); color:#fff; cursor:pointer; font-weight:bold; text-decoration:none; font:inherit; }
+    .btn:hover { background:#5d3e20; }.btn.secondary { background:#efe1cd; color:var(--gold-dark); }.btn.save { background:var(--gold); }
+    @media (max-width:680px) { body{padding:16px 11px 40px}.hero,.section{padding:21px 17px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.actions{justify-content:stretch}.btn{flex:1;text-align:center}.section-nav{position:sticky;top:0;z-index:3;background:#f2e4cf;padding-top:10px} }
+  </style>
+</head>
+<body>
+  <link rel="stylesheet" href="{{ url_for('static', filename='cream-theme.css') }}">
+<main class="wrap">
+  <header class="hero">
+    <span class="eyebrow">NIN RESEARCH PLATFORM · VALIDATION STUDY</span>
+    <h1>VALCAP Field Questionnaire</h1>
+    <p>Validation and Cost-Effectiveness Assessment</p>
+    <div class="meta"><span>Participant: {{ profile_id }}</span><span>Investigator: {{ investigator_username or 'Not recorded' }}</span><span>All sections save together</span></div>
+  </header>
+
+  <nav class="section-nav" aria-label="VALCAP sections">
+    <a href="#study">Study</a><a href="#a">A · Identification</a><a href="#b">B · Demographics</a><a href="#c">C · Kuppuswamy</a><a href="#d">D · Health</a><a href="#e">E · Dietary</a><a href="#f">F · Hb results</a><a href="#g">G · FLACC</a><a href="#h">H · Acceptability</a><a href="#i">I · Referral</a>
+  </nav>
+
+  <form method="post">
+    <section class="section" id="study"><div class="section-heading"><span class="badge">•</span><div><h2>Study Questionnaire</h2><p>Study and participant details</p></div></div><div class="grid">
+      {% for key,label,value,type in [('study_id','Study ID',profile_id,'text'),('participant_name','Name of child',profile.name ~ ' ' ~ profile.surname,'text'),('study_date','Date',today_date,'date'),('height_cms','Height (cm)','','number'),('weight_kgs','Weight (kg)','','number'),('mobile_no','Parent / guardian mobile number','','tel'),('school_anganwadi_name','School / Anganwadi',profile.school,'text'),('location_type','School area / location','','text'),('investigator_name','Investigator name',investigator_username,'text')] %}
+      <label>{{ label }}<input type="{{ type }}" name="{{ key }}" value="{{ saved_answers.get(key,value) }}" {% if key in ['study_id','participant_name'] %}readonly{% endif %}></label>{% endfor %}
+    </div></section>
+
+    <section class="section" id="a"><div class="section-heading"><span class="badge">A</span><div><h2>Participant Identification</h2><p>Child identity and family position</p></div></div><div class="grid">
+      {% for key,label,value,type in [('child_id_code','Child ID code',profile_id,'text'),('dob','Date of birth',profile.dob,'date'),('age_completed','Age (completed years)','','number'),('sex','Sex','','text'),('birth_order','Birth order','','number'),('siblings_count','Number of siblings','','number')] %}
+      <label>{{ label }}<input type="{{ type }}" name="{{ key }}" value="{{ saved_answers.get(key,value) }}" {% if key == 'child_id_code' %}readonly{% endif %}></label>{% endfor %}
+    </div></section>
+
+    <section class="section" id="b"><div class="section-heading"><span class="badge">B</span><div><h2>Socio-Demographic Details</h2><p>Household and social information</p></div></div><div class="grid">
+      {% for key,label in [('family_type','Type of family'),('family_members_total','Total household members'),('religion','Religion'),('religion_other','Other religion (specify)'),('social_category','Social category')] %}
+      <label>{{ label }}<input name="{{ key }}" value="{{ saved_answers.get(key,'') }}"></label>{% endfor %}
+    </div></section>
+
+    <section class="section" id="c"><div class="section-heading"><span class="badge">C</span><div><h2>Modified Kuppuswamy Scale</h2><p>Education, occupation, income and socioeconomic class</p></div></div><div class="grid">
+      {% for key,label in [('edu_head_family','Education of head of family'),('edu_head_score','Education score'),('occupation_head_family','Occupation of head of family'),('occupation_head_score','Occupation score'),('monthly_income','Monthly family income'),('monthly_income_score','Income score'),('kuppuswamy_total_score','Kuppuswamy total score'),('ses_class','Socioeconomic class')] %}
+      <label>{{ label }}<input name="{{ key }}" value="{{ saved_answers.get(key,'') }}"></label>{% endfor %}
+    </div></section>
+
+    <section class="section" id="d"><div class="section-heading"><span class="badge">D</span><div><h2>Health History</h2><p>Birth weight, illness and supplementation history</p></div></div><div class="grid">
+      {% for key,label in [('low_birth_weight','Low birth weight'),('chronic_illness','Chronic illness'),('chronic_illness_specify','Chronic illness details'),('worm_infestation','History of worm infestation'),('deworming_tablet','Deworming tablet received'),('iron_supplementation','Iron supplementation received')] %}
+      <label>{{ label }}<input name="{{ key }}" value="{{ saved_answers.get(key,'') }}"></label>{% endfor %}
+    </div></section>
+
+    <section class="section" id="e"><div class="section-heading"><span class="badge">E</span><div><h2>Dietary Practices and Hb History</h2><p>Diet type, food frequency and previous haemoglobin testing</p></div></div><div class="grid">
+      {% for key,label in [('diet_type','Diet type'),('freq_green_leafy','Green leafy vegetables frequency'),('freq_jaggery','Jaggery frequency'),('freq_dates','Dates frequency'),('freq_eggs','Eggs frequency'),('freq_meat','Meat frequency'),('freq_fruits','Fruits frequency'),('hb_previously_tested','Haemoglobin tested previously'),('previous_hb_result','Previous Hb result'),('previous_hb_device','Previous Hb device')] %}
+      <label>{{ label }}<input name="{{ key }}" value="{{ saved_answers.get(key,'') }}"></label>{% endfor %}
+    </div></section>
+
+    <section class="section" id="f"><div class="section-heading"><span class="badge">F</span><div><h2>Haemoglobin Measurement Results</h2><p>Record device order, timing, readings and attempts</p></div></div><div class="grid">
+      <label class="wide">Device sequence<input name="device_sequence" value="{{ saved_answers.get('device_sequence','') }}"></label>
+      {% for key,label in [('masimo_start_time','Masimo start time'),('masimo_reading','Masimo reading'),('masimo_attempts','Masimo attempts'),('masimo_end_time','Masimo end time'),('poc_start_time','POC start time'),('poc_hb_value','POC Hb value'),('poc_attempts','POC attempts'),('poc_end_time','POC end time'),('lab_start_time','Laboratory start time'),('lab_hb_value','Laboratory Hb value'),('lab_attempts','Laboratory attempts'),('lab_end_time','Laboratory end time')] %}
+      <label>{{ label }}<input name="{{ key }}" value="{{ saved_answers.get(key,'') }}"></label>{% endfor %}
+    </div></section>
+
+    <section class="section" id="g"><div class="section-heading"><span class="badge">G</span><div><h2>FLACC Pain Assessment</h2><p>Score face, legs, activity, cry and consolability from 0–2 for each method</p></div></div><div class="grid">
+      {% for prefix,title in [('masimo','Masimo'),('poc','POC'),('lab','Laboratory')] %}<h3>{{ title }} FLACC score</h3>{% for part in ['face','legs','activity','cry','consolability'] %}
+      <label>{{ part|title }} (0–2)<input class="{{ prefix }}-flacc" type="number" min="0" max="2" name="{{ prefix }}_flacc_{{ part }}" value="{{ saved_answers.get(prefix ~ '_flacc_' ~ part,'') }}"></label>{% endfor %}
+      <label>Total FLACC score<input id="{{ prefix }}-total" name="{{ prefix }}_flacc_total" value="{{ saved_answers.get(prefix ~ '_flacc_total','') }}" readonly></label>{% endfor %}
+    </div></section>
+
+    <section class="section" id="h"><div class="section-heading"><span class="badge">H</span><div><h2>Parental Acceptability</h2><p>Record the response to each parental acceptability question</p></div></div><div class="grid">
+      {% for no in range(39,47) %}<label>Question {{ no }}<select name="parent_q_{{ no }}"><option value="">Select response</option>{% for x in ['Masimo','Hemocue','Horiba','Yes','No','Not sure'] %}<option value="{{ x }}" {% if saved_answers.get('parent_q_' ~ no|string) == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>{% endfor %}
+    </div></section>
+
+    <section class="section" id="i"><div class="section-heading"><span class="badge">I</span><div><h2>Referral and Action Taken</h2><p>Classification, IFA recommendation and referral details</p></div></div><div class="grid">
+      {% for key,label,type in [('child_classification','Child classification','text'),('ifa_dose','IFA dose','text'),('referral_advised','Referral advised','text'),('referral_destination','Referral destination','text'),('referral_destination_other','Other destination','text'),('investigator_signature','Investigator signature','text'),('referral_date','Referral date','date')] %}
+      <label>{{ label }}<input type="{{ type }}" name="{{ key }}" value="{{ saved_answers.get(key,'') }}"></label>{% endfor %}
+    </div></section>
+
+    <div class="actions"><a class="btn secondary" href="{{ url_for('questionnaire_selection') }}">Change questionnaire</a><button class="btn save" name="submit_action" value="save_progress">Save progress</button><button class="btn" name="submit_action" value="submit_questionnaire">Submit questionnaire</button></div>
+  </form>
+</main>
+<script nonce="{{ csp_nonce() }}">
+  function updateFlacc(prefix) { let total=0; document.querySelectorAll('.'+prefix+'-flacc').forEach(input => total += Math.min(2,Math.max(0,Number(input.value)||0))); document.getElementById(prefix+'-total').value=total || ''; }
+  ['masimo','poc','lab'].forEach(prefix => { document.querySelectorAll('.'+prefix+'-flacc').forEach(input => input.addEventListener('input', () => updateFlacc(prefix))); updateFlacc(prefix); });
+</script>
+</body>
+</html>

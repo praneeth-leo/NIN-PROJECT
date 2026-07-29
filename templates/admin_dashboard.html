@@ -587,7 +587,7 @@
           </div>
           <div class="dropdown" data-dropdown>
             <button type="button" class="btn btn-success dropdown-toggle" data-dropdown-toggle aria-expanded="false">
-              <i class="fas fa-download"></i> Responses Export
+              <i class="fas fa-download"></i> SMART Responses Export
             </button>
             <a href="/admin/download-history" class="btn btn-warning">
   <i class="fas fa-file-csv"></i> Full History
@@ -601,15 +601,40 @@
               </a>
             </div>
           </div>
+          <div class="dropdown" data-dropdown>
+            <button type="button" class="btn btn-success dropdown-toggle" data-dropdown-toggle aria-expanded="false">
+              <i class="fas fa-download"></i> VALCAP Responses Export
+            </button>
+            <div class="dropdown-menu">
+              <a href="/admin/download/valcap_responses.xlsx" class="dropdown-item">
+                <i class="fas fa-file-excel"></i> Download Excel
+              </a>
+              <a href="/admin/download/valcap_responses.csv" class="dropdown-item">
+                <i class="fas fa-file-csv"></i> Download CSV
+              </a>
+            </div>
+          </div>
           <a href="/admin/link-excel" class="btn btn-purple">
             <i class="fas fa-link"></i> Link Excel
           </a>
-          <a href="/admin/profiles" class="btn btn-primary">
-            <i class="fas fa-users"></i> Profiles
-          </a>
-          <a href="/admin/responses" class="btn btn-primary">
-            <i class="fas fa-clipboard-list"></i> Responses
-          </a>
+          <div class="dropdown" data-dropdown>
+            <button type="button" class="btn btn-primary dropdown-toggle" data-dropdown-toggle aria-expanded="false">
+              <i class="fas fa-users"></i> Profiles
+            </button>
+            <div class="dropdown-menu">
+              <a href="/admin/profiles" class="dropdown-item"><i class="fas fa-clipboard"></i> SMART Profiles</a>
+              <a href="/admin/valcap-profiles" class="dropdown-item"><i class="fas fa-clipboard-check"></i> VALCAP Profiles</a>
+            </div>
+          </div>
+          <div class="dropdown" data-dropdown>
+            <button type="button" class="btn btn-primary dropdown-toggle" data-dropdown-toggle aria-expanded="false">
+              <i class="fas fa-clipboard-list"></i> Responses
+            </button>
+            <div class="dropdown-menu">
+              <a href="/admin/responses" class="dropdown-item"><i class="fas fa-file-alt"></i> SMART Responses</a>
+              <a href="/admin/valcap-responses" class="dropdown-item"><i class="fas fa-file-alt"></i> VALCAP Responses</a>
+            </div>
+          </div>
           <a href="/admin/investigator-audit" class="btn btn-purple">
             <i class="fas fa-user-clock"></i> Investigator Audit
           </a>
