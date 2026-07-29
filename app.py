@@ -255,7 +255,7 @@ VALCAP_RESPONSE_FIELDS = RESPONSE_METADATA_FIELDS + [
     "kuppuswamy_total_score", "ses_class", "low_birth_weight", "chronic_illness",
     "chronic_illness_specify", "worm_infestation", "deworming_tablet", "iron_supplementation",
     "diet_type", "freq_green_leafy", "freq_jaggery", "freq_dates", "freq_eggs", "freq_meat",
-    "freq_fruits", "hb_previously_tested", "previous_hb_result", "previous_hb_device",
+    "freq_fruits", "dietary_total_score", "hb_previously_tested", "previous_hb_result", "previous_hb_device",
     "device_sequence", "masimo_start_time", "masimo_reading", "masimo_attempts", "masimo_end_time",
     "poc_start_time", "poc_hb_value", "poc_attempts", "poc_end_time", "lab_start_time",
     "lab_hb_value", "lab_attempts", "lab_end_time",
@@ -265,6 +265,15 @@ VALCAP_RESPONSE_FIELDS = RESPONSE_METADATA_FIELDS + [
     "parent_q_39", "parent_q_40", "parent_q_41", "parent_q_42", "parent_q_43", "parent_q_44", "parent_q_45", "parent_q_46",
     "child_classification", "ifa_dose", "referral_advised", "referral_destination", "referral_destination_other",
     "investigator_signature", "referral_date",
+    # Extended VALCAP instrument fields.  These remain isolated from SMART.
+    "study_datetime", "school_area", "eye_related_complications", "eye_related_complications_specify",
+    "symptom_fatigue", "symptom_weakness", "symptom_lethargy", "symptom_dizziness", "symptom_other",
+    "image_ai_start_time", "image_ai_device_model", "image_ai_attempts", "image_ai_image_count", "image_ai_difficulty", "image_ai_difficulty_specify", "image_ai_end_time", "image_ai_hb_value",
+    "neodocs_start_time", "neodocs_hb_value", "neodocs_attempts", "neodocs_end_time", "neodocs_difficulty", "neodocs_difficulty_specify",
+    "true_nord_start_time", "true_nord_hb_value", "true_nord_attempts", "true_nord_end_time", "true_nord_difficulty", "true_nord_difficulty_specify",
+    "protec_promea_start_time", "protec_promea_hb_value", "protec_promea_attempts", "protec_promea_end_time", "protec_promea_difficulty", "protec_promea_difficulty_specify",
+    "participant_cooperative", "data_collected_completely", "final_status", "incomplete_reason",
+    "declaration_signature", "declaration_date",
 ]
 HORIBA_RESULT_FIELDS = [
     "MPV",
@@ -675,6 +684,53 @@ def sanitize_valcap_response_row(row):
     if not (clean_row.get("response_id", "") or "").strip():
         clean_row["response_id"] = str(uuid.uuid4())
     return clean_row
+
+
+def apply_valcap_calculations(answers):
+    """Calculate VALCAP-derived values on the server before they are persisted."""
+    def score(name):
+        try:
+            return int(str(answers.get(name, "")).strip())
+        except (TypeError, ValueError):
+            return None
+
+    # Modified Kuppuswamy score and its corresponding SES class.
+    kuppuswamy_parts = [score("edu_head_family"), score("occupation_head_family"), score("monthly_income")]
+    if all(part is not None for part in kuppuswamy_parts):
+        total = sum(kuppuswamy_parts)
+        answers["edu_head_score"] = str(kuppuswamy_parts[0])
+        answers["occupation_head_score"] = str(kuppuswamy_parts[1])
+        answers["monthly_income_score"] = str(kuppuswamy_parts[2])
+        answers["kuppuswamy_total_score"] = str(total)
+        answers["ses_class"] = (
+            "Upper" if total >= 26 else "Upper Middle" if total >= 16 else
+            "Lower Middle" if total >= 11 else "Upper Lower" if total >= 5 else "Lower"
+        )
+    else:
+        for name in ["edu_head_score", "occupation_head_score", "monthly_income_score", "kuppuswamy_total_score", "ses_class"]:
+            answers[name] = ""
+
+    # Each FLACC component is 0–2; only show a total when at least one is recorded.
+    for prefix in ("masimo", "poc", "lab"):
+        values = [score(f"{prefix}_flacc_{part}") for part in ("face", "legs", "activity", "cry", "consolability")]
+        answers[f"{prefix}_flacc_total"] = str(sum(max(0, min(2, value)) for value in values if value is not None)) if any(value is not None for value in values) else ""
+
+    food_scores = {"Daily": 4, "3-4/week": 3, "1-2/week": 2, "Rarely": 1, "Never": 0}
+    food_values = [answers.get(f"freq_{food}", "") for food in ("green_leafy", "jaggery", "dates", "eggs", "meat", "fruits")]
+    answers["dietary_total_score"] = str(sum(food_scores.get(value, 0) for value in food_values)) if any(value in food_scores for value in food_values) else ""
+
+    # Classification and IFA dose are derived from laboratory Hb and body weight.
+    try:
+        hb = float(str(answers.get("lab_hb_value", "")).strip())
+        answers["child_classification"] = "Non-anaemic" if hb >= 11 else "Anaemic"
+    except (TypeError, ValueError):
+        answers["child_classification"] = ""
+    try:
+        weight = float(str(answers.get("weight_kgs", "")).strip())
+        answers["ifa_dose"] = f"{round(3 * weight / 20, 2):g} ml/day" if weight > 0 else ""
+    except (TypeError, ValueError):
+        answers["ifa_dose"] = ""
+    return answers
 
 
 def normalize_valcap_response_storage(rows=None, write_back=False):
@@ -1575,6 +1631,7 @@ def valcap_form():
             ),
             "submitted_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         })
+        answers = apply_valcap_calculations(answers)
         response_row = sanitize_valcap_response_row(answers)
         with locked_file_access(VALCAP_RESPONSE_CSV, mode="a+"):
             rows = normalize_valcap_response_storage()

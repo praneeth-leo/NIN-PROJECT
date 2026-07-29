@@ -663,11 +663,12 @@
     {% endif %}
     {% endwith %}
 
-    <form method="POST" action="/form">
+    <!-- Keep the established SMART layout, but store this instrument as VALCAP. -->
+    <form method="POST" action="{{ url_for('valcap_form') }}">
       <!-- ================= STUDY DETAILS ================= -->
       <div class="section">
         <h3><i class="fas fa-file-lines"></i> Study Questionnaire</h3>
-        <p class="text-white-50 small mb-4">SMART Hb Study Questionnaire</p>
+        <p class="text-white-50 small mb-4">VALCAP Field Questionnaire</p>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
           <div>
@@ -798,9 +799,11 @@
       <!-- ================= SECTION C ================= -->
       <div class="section">
         <h3>Section C: Modified Kuppuswamy Scale</h3>
+        <p class="text-white-50 small mb-4">Choose each answer. The individual scores, total, and socioeconomic class are calculated automatically and saved with the VALCAP response.</p>
         <h4>A. Education of Head of Family</h4>
         <label>10. Education level of head of family:</label>
         <select id="edu_head" name="edu_head_family">
+          <option value="">Select education level</option>
           <option value="7">Profession / Honours (Score 7)</option>
           <option value="6">Graduate / Postgraduate (Score 6)</option>
           <option value="5">Intermediate / Diploma (Score 5)</option>
@@ -809,10 +812,13 @@
           <option value="2">Primary School Certificate (Score 2)</option>
           <option value="1">Illiterate (Score 1)</option>
         </select>
+        <label class="mt-2">Education score:</label>
+        <input id="edu_head_score" name="edu_head_score" readonly aria-label="Education score">
 
         <h4 class="mt-4">B. Occupation</h4>
         <label>11. Occupation of head of family:</label>
         <select id="occ_head" name="occupation_head_family">
+          <option value="">Select occupation</option>
           <option value="10">Legislators, senior officials and managers (Score 10)</option>
           <option value="9">Profession (Score 9)</option>
           <option value="8">Technicians and associate professionals (Score 8)</option>
@@ -824,10 +830,13 @@
           <option value="2">Elementary occupation (Score 2)</option>
           <option value="1">Unemployed (Score 1)</option>
         </select>
+        <label class="mt-2">Occupation score:</label>
+        <input id="occupation_head_score" name="occupation_head_score" readonly aria-label="Occupation score">
 
         <h4 class="mt-4">C. Monthly Family Income (₹)</h4>
         <label>12. Total monthly family income (₹):</label>
         <select id="income" name="monthly_income">
+          <option value="">Select monthly income</option>
           <option value="12">₹1,65,420 and above (Score 12)</option>
           <option value="10">₹82,710 – ₹1,65,419 (Score 10)</option>
           <option value="6">₹62,030 – ₹82,709 (Score 6)</option>
@@ -836,20 +845,13 @@
           <option value="2">₹8,271 – ₹24,812 (Score 2)</option>
           <option value="1">≤₹8,270 (Score 1)</option>
         </select>
+        <label class="mt-2">Income score:</label>
+        <input id="monthly_income_score" name="monthly_income_score" readonly aria-label="Income score">
 
         <div class="score">
           <span>13. Total Score: <input name="kuppuswamy_total_score" id="kupp_total" readonly></span>
           <span style="color: var(--text-muted);">|</span>
-          <span>14. SES Class:
-            <select name="ses_class" id="ses_class">
-              <option value="">Select SES Class</option>
-              <option value="Upper">Upper (26–29)</option>
-              <option value="Upper Middle">Upper Middle (16–25)</option>
-              <option value="Lower Middle">Lower Middle (11–15)</option>
-              <option value="Upper Lower">Upper Lower (5–10)</option>
-              <option value="Lower">Lower (&lt;5)</option>
-            </select>
-          </span>
+          <span>14. SES Class: <input name="ses_class" id="ses_class" readonly></span>
         </div>
       </div>
 
@@ -1408,14 +1410,21 @@
 
     /* KUPPUSWAMY CALCULATIONS */
     function calcKupp() {
-      const edu = parseInt(document.getElementById('edu_head').value) || 0;
-      const occ = parseInt(document.getElementById('occ_head').value) || 0;
-      const inc = parseInt(document.getElementById('income').value) || 0;
-      const total = edu + occ + inc;
+      const edu = parseInt(document.getElementById('edu_head').value, 10);
+      const occ = parseInt(document.getElementById('occ_head').value, 10);
+      const inc = parseInt(document.getElementById('income').value, 10);
+      const hasAllScores = [edu, occ, inc].every(Number.isFinite);
+      const total = hasAllScores ? edu + occ + inc : null;
       const scoreOutput = document.getElementById('kupp_total');
       const sesOutput = document.getElementById('ses_class');
+      const educationScore = document.getElementById('edu_head_score');
+      const occupationScore = document.getElementById('occupation_head_score');
+      const incomeScore = document.getElementById('monthly_income_score');
 
-      if (scoreOutput) scoreOutput.value = total;
+      if (educationScore) educationScore.value = Number.isFinite(edu) ? edu : '';
+      if (occupationScore) occupationScore.value = Number.isFinite(occ) ? occ : '';
+      if (incomeScore) incomeScore.value = Number.isFinite(inc) ? inc : '';
+      if (scoreOutput) scoreOutput.value = total ?? '';
 
       let classification = "";
       if (total >= 26) classification = "Upper";
@@ -1424,7 +1433,7 @@
       else if (total >= 5) classification = "Upper Lower";
       else classification = "Lower";
 
-      if (sesOutput) sesOutput.value = classification;
+      if (sesOutput) sesOutput.value = hasAllScores ? classification : '';
     }
 
     /* PARENTAL ACCEPTABILITY SCORE */
