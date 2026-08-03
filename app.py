@@ -3,6 +3,7 @@ from flask import (
     session, send_file, jsonify, flash
 )
 import csv
+import json
 import os
 import re
 import pandas as pd
@@ -154,6 +155,8 @@ PROFILE_XLSX = os.path.join(BASE_DIR, "profiles.xlsx")
 RESPONSE_XLSX = os.path.join(BASE_DIR, "responses.xlsx")
 VALCAP_RESPONSE_CSV = os.path.join(BASE_DIR, "valcap_responses.csv")
 VALCAP_RESPONSE_XLSX = os.path.join(BASE_DIR, "valcap_responses.xlsx")
+VALCAP_MIGRATION_BACKUP_CSV = os.path.join(BASE_DIR, "responses_pre_valcap_migration.csv")
+VALCAP_MIGRATION_MANIFEST = os.path.join(BASE_DIR, "valcap_migration_manifest.json")
 LINKED_CSV = os.path.join(BASE_DIR, "linked_data.csv")
 LINKED_XLSX = os.path.join(BASE_DIR, "linked_data.xlsx")
 AUDIT_LOG_CSV = os.path.join(BASE_DIR, "investigator_audit_log.csv")
@@ -274,6 +277,14 @@ VALCAP_RESPONSE_FIELDS = RESPONSE_METADATA_FIELDS + [
     "protec_promea_start_time", "protec_promea_hb_value", "protec_promea_attempts", "protec_promea_end_time", "protec_promea_difficulty", "protec_promea_difficulty_specify",
     "participant_cooperative", "data_collected_completely", "final_status", "incomplete_reason",
     "declaration_signature", "declaration_date",
+    # Columns used by the earlier VALCAP form.  Retaining them prevents the
+    # one-time migration from dropping any recorded values.
+    "age_full", "age_calculated_at", "eye_complications", "eye_complications_specify",
+    "clinical_symptoms", "clinical_symptoms_other", "masimo_device_model",
+    "masimo_image_count", "masimo_capture_difficulty", "masimo_capture_difficulty_reason",
+    "poc_collection_difficulty", "true_nord_collection_difficulty",
+    "protec_start_time", "protec_hb_value", "protec_attempts", "protec_end_time",
+    "protec_collection_difficulty", "final_status_reason",
 ]
 HORIBA_RESULT_FIELDS = [
     "MPV",
@@ -739,6 +750,49 @@ def normalize_valcap_response_storage(rows=None, write_back=False):
     if write_back:
         write_dict_list_to_csv(VALCAP_RESPONSE_CSV, normalized_rows, VALCAP_RESPONSE_FIELDS)
     return normalized_rows
+
+
+def migrate_misrouted_valcap_responses():
+    """Move the pre-separation VALCAP dataset out of SMART storage exactly once.
+
+    Before the questionnaires were split, the deployed SMART form was the
+    VALCAP field instrument.  Its existing rows therefore belong in the
+    independent VALCAP store.  Keep a read-only CSV snapshot alongside a
+    manifest so the operation is auditable and cannot run again later.
+    """
+    if os.path.exists(VALCAP_MIGRATION_MANIFEST) or not os.path.exists(RESPONSE_CSV):
+        return
+
+    with locked_file_access(RESPONSE_CSV, mode="a+"):
+        source_rows = read_csv_as_dict_list(RESPONSE_CSV)
+        if not source_rows:
+            return
+
+        # Preserve the original bytes before changing the source dataset.
+        if not os.path.exists(VALCAP_MIGRATION_BACKUP_CSV):
+            with open(RESPONSE_CSV, "rb") as source, open(VALCAP_MIGRATION_BACKUP_CSV, "wb") as backup:
+                backup.write(source.read())
+
+        with locked_file_access(VALCAP_RESPONSE_CSV, mode="a+"):
+            valcap_rows = read_csv_as_dict_list(VALCAP_RESPONSE_CSV)
+            for source_row in source_rows:
+                migrated_row = {field: source_row.get(field, "") for field in VALCAP_RESPONSE_FIELDS}
+                if not migrated_row["response_id"]:
+                    migrated_row["response_id"] = str(uuid.uuid4())
+                valcap_rows.append(migrated_row)
+
+            write_dict_list_to_csv(VALCAP_RESPONSE_CSV, valcap_rows, VALCAP_RESPONSE_FIELDS)
+            # SMART is intentionally rewritten with its own headers and no
+            # migrated rows, so future SMART exports cannot include VALCAP.
+            write_dict_list_to_csv(RESPONSE_CSV, [], RESPONSE_FIELDS)
+
+    manifest = {
+        "migrated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "migrated_rows": len(source_rows),
+        "source_backup": os.path.basename(VALCAP_MIGRATION_BACKUP_CSV),
+    }
+    with open(VALCAP_MIGRATION_MANIFEST, "w", encoding="utf-8") as manifest_file:
+        json.dump(manifest, manifest_file, indent=2)
 
 
 def upsert_valcap_response_row(rows, row):
@@ -2536,6 +2590,8 @@ def api_login():
 # --------------------------------------------------
 # RUN APP
 # --------------------------------------------------
+migrate_misrouted_valcap_responses()
+
 if __name__ == "__main__":
     os.makedirs(BARCODE_FOLDER, exist_ok=True)
     os.makedirs(EXPORT_FOLDER, exist_ok=True)
