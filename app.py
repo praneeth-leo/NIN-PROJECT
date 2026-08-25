@@ -3,7 +3,6 @@ from flask import (
     session, send_file, jsonify, flash
 )
 import csv
-import json
 import os
 import re
 import pandas as pd
@@ -146,8 +145,6 @@ def load_admin_credentials():
 ADMIN_CREDENTIALS = load_admin_credentials()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FORM_TEMPLATE_PATH = os.path.join(BASE_DIR, "templates", "form.html")
-
 PROFILE_CSV = os.path.join(BASE_DIR, "profiles.csv")
 RESPONSE_CSV = os.path.join(BASE_DIR, "responses.csv")
 RESPONSE_HISTORY_CSV = os.path.join(BASE_DIR, "responses_history.csv")
@@ -155,8 +152,6 @@ PROFILE_XLSX = os.path.join(BASE_DIR, "profiles.xlsx")
 RESPONSE_XLSX = os.path.join(BASE_DIR, "responses.xlsx")
 VALCAP_RESPONSE_CSV = os.path.join(BASE_DIR, "valcap_responses.csv")
 VALCAP_RESPONSE_XLSX = os.path.join(BASE_DIR, "valcap_responses.xlsx")
-VALCAP_MIGRATION_BACKUP_CSV = os.path.join(BASE_DIR, "responses_pre_valcap_migration.csv")
-VALCAP_MIGRATION_MANIFEST = os.path.join(BASE_DIR, "valcap_migration_manifest.json")
 LINKED_CSV = os.path.join(BASE_DIR, "linked_data.csv")
 LINKED_XLSX = os.path.join(BASE_DIR, "linked_data.xlsx")
 AUDIT_LOG_CSV = os.path.join(BASE_DIR, "investigator_audit_log.csv")
@@ -207,46 +202,43 @@ def participant_limit_reached(rows):
     return count_participant_records(rows) + 1 > MAX_PARTICIPANT_RECORDS
 
 RESPONSE_METADATA_FIELDS = ["response_id", "profile_id", "submitted_at"]
-FORM_LOOP_EXPANSIONS = {
-    "freq_{{ item }}": [
-        "freq_green_leafy",
-        "freq_jaggery",
-        "freq_dates",
-        "freq_eggs",
-        "freq_meat",
-        "freq_fruits",
-    ],
-    "parent_q_{{ no }}": [f"parent_q_{no}" for no in range(39, 47)],
-}
+# SMART is a separate instrument.  Keep its persisted schema explicit instead
+# of inferring it from Jinja markup: fields created by template loops otherwise
+# have a real risk of being omitted from CSV/XLSX exports and reloads.
+SMART_RESPONSE_FIELDS = RESPONSE_METADATA_FIELDS + [
+    "study_id", "participant_name", "study_date", "study_datetime", "height_cms",
+    "weight_kgs", "mobile_no", "school_anganwadi_name", "location_type",
+    "investigator_username", "investigator_name", "child_id_code", "dob",
+    "age_full", "age_calculated_at", "age_completed", "sex", "birth_order",
+    "siblings_count", "family_type", "family_members_total", "religion",
+    "religion_other", "social_category", "edu_head_family", "edu_head_score",
+    "occupation_head_family", "occupation_head_score", "monthly_income",
+    "monthly_income_score", "kuppuswamy_total_score", "ses_class",
+    "low_birth_weight", "chronic_illness", "chronic_illness_specify",
+    "worm_infestation", "deworming_tablet", "iron_supplementation",
+    "eye_complications", "eye_complications_specify", "diet_type",
+    "freq_green_leafy", "freq_jaggery", "freq_dates", "freq_eggs", "freq_meat",
+    "freq_fruits", "dietary_total_score", "clinical_symptoms",
+    "clinical_symptoms_other", "masimo_start_time", "masimo_device_model",
+    "masimo_attempts", "masimo_image_count", "masimo_capture_difficulty",
+    "masimo_capture_difficulty_reason", "masimo_end_time", "masimo_reading",
+    "poc_start_time", "poc_hb_value", "poc_attempts", "poc_end_time",
+    "poc_collection_difficulty", "true_nord_start_time", "true_nord_hb_value",
+    "true_nord_attempts", "true_nord_end_time", "true_nord_collection_difficulty",
+    "protec_start_time", "protec_hb_value", "protec_attempts", "protec_end_time",
+    "protec_collection_difficulty", "lab_start_time", "lab_hb_value",
+    "lab_attempts", "lab_end_time", "participant_cooperative",
+    "data_collected_completely", "final_status", "final_status_reason",
+    "child_classification", "ifa_dose", "referral_advised",
+    "investigator_signature", "referral_date",
+]
 
 
-def extract_response_question_fields():
-    if not os.path.exists(FORM_TEMPLATE_PATH):
-        return []
-
-    with open(FORM_TEMPLATE_PATH, "r", encoding="utf-8") as f:
-        template = f.read()
-
-    raw_names = re.findall(
-        r'<(?:input|select|textarea)\b[^>]*\bname="([^"]+)"',
-        template,
-        flags=re.IGNORECASE,
-    )
-
-    fields = []
-    seen = set()
-    for name in raw_names:
-        expanded_names = FORM_LOOP_EXPANSIONS.get(name, [name])
-        for expanded_name in expanded_names:
-            if expanded_name == "submit_action" or expanded_name in seen:
-                continue
-            seen.add(expanded_name)
-            fields.append(expanded_name)
-    return fields
-
-
-RESPONSE_FORM_FIELDS = extract_response_question_fields()
-RESPONSE_FIELDS = RESPONSE_METADATA_FIELDS + RESPONSE_FORM_FIELDS
+# Do not derive SMART storage from the rendered template.  This is deliberately
+# independent from VALCAP_RESPONSE_FIELDS even where the questionnaires happen
+# to use similar labels.
+RESPONSE_FORM_FIELDS = SMART_RESPONSE_FIELDS[len(RESPONSE_METADATA_FIELDS):]
+RESPONSE_FIELDS = SMART_RESPONSE_FIELDS
 # The VALCAP schema mirrors the supplied Field Questionnaire and is deliberately
 # independent of SMART's dynamically derived form schema.
 VALCAP_RESPONSE_FIELDS = RESPONSE_METADATA_FIELDS + [
@@ -750,49 +742,6 @@ def normalize_valcap_response_storage(rows=None, write_back=False):
     if write_back:
         write_dict_list_to_csv(VALCAP_RESPONSE_CSV, normalized_rows, VALCAP_RESPONSE_FIELDS)
     return normalized_rows
-
-
-def migrate_misrouted_valcap_responses():
-    """Move the pre-separation VALCAP dataset out of SMART storage exactly once.
-
-    Before the questionnaires were split, the deployed SMART form was the
-    VALCAP field instrument.  Its existing rows therefore belong in the
-    independent VALCAP store.  Keep a read-only CSV snapshot alongside a
-    manifest so the operation is auditable and cannot run again later.
-    """
-    if os.path.exists(VALCAP_MIGRATION_MANIFEST) or not os.path.exists(RESPONSE_CSV):
-        return
-
-    with locked_file_access(RESPONSE_CSV, mode="a+"):
-        source_rows = read_csv_as_dict_list(RESPONSE_CSV)
-        if not source_rows:
-            return
-
-        # Preserve the original bytes before changing the source dataset.
-        if not os.path.exists(VALCAP_MIGRATION_BACKUP_CSV):
-            with open(RESPONSE_CSV, "rb") as source, open(VALCAP_MIGRATION_BACKUP_CSV, "wb") as backup:
-                backup.write(source.read())
-
-        with locked_file_access(VALCAP_RESPONSE_CSV, mode="a+"):
-            valcap_rows = read_csv_as_dict_list(VALCAP_RESPONSE_CSV)
-            for source_row in source_rows:
-                migrated_row = {field: source_row.get(field, "") for field in VALCAP_RESPONSE_FIELDS}
-                if not migrated_row["response_id"]:
-                    migrated_row["response_id"] = str(uuid.uuid4())
-                valcap_rows.append(migrated_row)
-
-            write_dict_list_to_csv(VALCAP_RESPONSE_CSV, valcap_rows, VALCAP_RESPONSE_FIELDS)
-            # SMART is intentionally rewritten with its own headers and no
-            # migrated rows, so future SMART exports cannot include VALCAP.
-            write_dict_list_to_csv(RESPONSE_CSV, [], RESPONSE_FIELDS)
-
-    manifest = {
-        "migrated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "migrated_rows": len(source_rows),
-        "source_backup": os.path.basename(VALCAP_MIGRATION_BACKUP_CSV),
-    }
-    with open(VALCAP_MIGRATION_MANIFEST, "w", encoding="utf-8") as manifest_file:
-        json.dump(manifest, manifest_file, indent=2)
 
 
 def upsert_valcap_response_row(rows, row):
@@ -2590,8 +2539,6 @@ def api_login():
 # --------------------------------------------------
 # RUN APP
 # --------------------------------------------------
-migrate_misrouted_valcap_responses()
-
 if __name__ == "__main__":
     os.makedirs(BARCODE_FOLDER, exist_ok=True)
     os.makedirs(EXPORT_FOLDER, exist_ok=True)
