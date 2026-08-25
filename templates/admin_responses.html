@@ -605,7 +605,7 @@
     <div class="stats-bar">
       <div class="stat">
         <i class="fas fa-file-alt"></i>
-        <span>Total Responses: <strong>{{ data|length if data else 0 }}</strong></span>
+        <span>Total {{ questionnaire_name | default('SMART') }} Responses: <strong>{{ total_responses | default(data|length if data else 0) }}</strong></span>
       </div>
       <div class="stat">
         <i class="fas fa-barcode"></i>

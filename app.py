@@ -1813,6 +1813,9 @@ def admin_dashboard():
         return redirect(url_for("admin_login"))
     profiles = sort_profile_rows_by_created_at(normalize_profile_storage(write_back=True), newest_first=True)
     responses = sort_response_rows_by_submitted_at(normalize_response_storage(write_back=True), newest_first=True)
+    valcap_responses = sort_response_rows_by_submitted_at(
+        normalize_valcap_response_storage(write_back=True), newest_first=True
+    )
     linked, _ = build_linked_view_data()
 
     profile_headers = list(profiles[0].keys()) if profiles else PROFILE_FIELDS
@@ -1823,7 +1826,8 @@ def admin_dashboard():
         profiles=profiles,
         responses=responses,
         total_profiles=len(profiles),
-        total_responses=len(responses),
+        total_smart_responses=len(responses),
+        total_valcap_responses=len(valcap_responses),
         total_linked=len(linked),
         profile_headers=profile_headers,
         response_headers=response_headers,
@@ -1902,8 +1906,9 @@ def admin_responses():
         return redirect(url_for("admin_login"))
 
     data = sort_response_rows_by_submitted_at(normalize_response_storage(write_back=True), newest_first=True)
+    total_responses = len(data)
     if not data:
-        return render_template("admin_responses.html", data=[], q="", headers=RESPONSE_FIELDS, questionnaire_name="SMART", responses_url=url_for("admin_responses"), download_prefix="responses", can_manage=True)
+        return render_template("admin_responses.html", data=[], q="", headers=RESPONSE_FIELDS, questionnaire_name="SMART", responses_url=url_for("admin_responses"), download_prefix="responses", can_manage=True, total_responses=total_responses)
 
     response_headers = RESPONSE_FIELDS
 
@@ -1912,7 +1917,7 @@ def admin_responses():
     if q:
         data = [r for r in data if r.get("profile_id", "").strip().upper() == q]
 
-    return render_template("admin_responses.html", data=data, q=q, headers=response_headers, questionnaire_name="SMART", responses_url=url_for("admin_responses"), download_prefix="responses", can_manage=True)
+    return render_template("admin_responses.html", data=data, q=q, headers=response_headers, questionnaire_name="SMART", responses_url=url_for("admin_responses"), download_prefix="responses", can_manage=True, total_responses=total_responses)
 
 
 @app.route("/admin/valcap-responses")
@@ -1920,10 +1925,11 @@ def admin_valcap_responses():
     if not admin_required():
         return redirect(url_for("admin_login"))
     data = sort_response_rows_by_submitted_at(normalize_valcap_response_storage(write_back=True), newest_first=True)
+    total_responses = len(data)
     q = request.args.get("q", "").strip().upper()
     if q:
         data = [row for row in data if (row.get("profile_id", "") or "").strip().upper() == q]
-    return render_template("admin_responses.html", data=data, q=q, headers=VALCAP_RESPONSE_FIELDS, questionnaire_name="VALCAP", responses_url=url_for("admin_valcap_responses"), download_prefix="valcap_responses", can_manage=False)
+    return render_template("admin_responses.html", data=data, q=q, headers=VALCAP_RESPONSE_FIELDS, questionnaire_name="VALCAP", responses_url=url_for("admin_valcap_responses"), download_prefix="valcap_responses", can_manage=False, total_responses=total_responses)
 
 
 @app.route("/admin/investigator-audit")
