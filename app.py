@@ -1818,6 +1818,15 @@ def admin_dashboard():
     )
     linked, _ = build_linked_view_data()
 
+    # Imported VALCAP records can represent valid participants before a matching
+    # row exists in the main profiles register. Count every distinct participant
+    # visible across the register and both questionnaires on the dashboard.
+    all_profile_ids = {
+        normalize_profile_id_value(row.get("profile_id", ""))
+        for row in profiles + responses + valcap_responses
+        if normalize_profile_id_value(row.get("profile_id", ""))
+    }
+
     profile_headers = list(profiles[0].keys()) if profiles else PROFILE_FIELDS
     response_headers = RESPONSE_FIELDS if responses else RESPONSE_FIELDS
 
@@ -1825,7 +1834,7 @@ def admin_dashboard():
         "admin_dashboard.html",
         profiles=profiles,
         responses=responses,
-        total_profiles=len(profiles),
+        total_profiles=len(all_profile_ids),
         total_smart_responses=len(responses),
         total_valcap_responses=len(valcap_responses),
         total_linked=len(linked),
