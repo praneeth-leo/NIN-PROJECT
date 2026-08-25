@@ -881,7 +881,8 @@ def build_ordered_fieldnames(rows, preferred=None):
 def build_linked_view_data():
     profiles = normalize_profile_storage(write_back=True)
     linked_rows = read_csv_as_dict_list(LINKED_CSV)
-    responses = normalize_response_storage()
+    smart_responses = normalize_response_storage()
+    valcap_responses = normalize_valcap_response_storage()
 
     profile_map = {}
     for p in profiles:
@@ -889,12 +890,18 @@ def build_linked_view_data():
         if pid:
             profile_map[pid] = p
 
-    # Keep latest response row per profile (last row in CSV wins)
-    response_map = {}
-    for r in responses:
+    # Keep latest response row for each questionnaire per profile. SMART and
+    # VALCAP stay independent in storage, but both appear in the linked view.
+    smart_response_map = {}
+    for r in smart_responses:
         pid = (r.get("profile_id", "") or "").strip().upper()
         if pid:
-            response_map[pid] = r
+            smart_response_map[pid] = r
+    valcap_response_map = {}
+    for r in valcap_responses:
+        pid = (r.get("profile_id", "") or "").strip().upper()
+        if pid:
+            valcap_response_map[pid] = r
 
     # Start with linked rows (if available), fallback to all profiles
     base_rows = []
@@ -919,8 +926,8 @@ def build_linked_view_data():
             seen.add(pid)
             base_rows.append({"profile_id": pid, "profile_found": "yes"})
 
-    # Include responses even when profiles/linked rows are missing.
-    for r in responses:
+    # Include SMART and VALCAP responses even when profiles/linked rows are missing.
+    for r in smart_responses + valcap_responses:
         pid = (r.get("profile_id", "") or "").strip().upper()
         if pid and pid not in seen:
             seen.add(pid)
@@ -937,27 +944,40 @@ def build_linked_view_data():
         row["child_id_code"] = pid
 
         p = profile_map.get(pid, {})
-        resp = response_map.get(pid, {})
+        smart_response = smart_response_map.get(pid, {})
+        valcap_response = valcap_response_map.get(pid, {})
         row.setdefault("profile_found", "yes" if p else "no")
-        row.setdefault("name", p.get("name") or resp.get("participant_name", ""))
-        row.setdefault("school", p.get("school") or resp.get("school_anganwadi_name", ""))
+        row.setdefault(
+            "name",
+            p.get("name")
+            or smart_response.get("participant_name", "")
+            or valcap_response.get("participant_name", ""),
+        )
+        row.setdefault(
+            "school",
+            p.get("school")
+            or smart_response.get("school_anganwadi_name", "")
+            or valcap_response.get("school_anganwadi_name", ""),
+        )
         row.setdefault("class", p.get("class", ""))
         row.setdefault("section", p.get("section", ""))
         row.setdefault("horiba", "")
         for field in HORIBA_RESULT_FIELDS:
             row.setdefault(field, "")
 
-        # Bring latest response fields into linked view
-        for k, v in resp.items():
-            if k is None:
-                continue
-            key = str(k).strip()
-            if not key:
-                continue
-            if key not in row:
-                row[key] = v
-            elif (row.get(key, "") in ["", None]) and v not in ["", None]:
-                row[key] = v
+        # Bring both questionnaire records into linked view without overwriting
+        # values already supplied by linked-data or machine imports.
+        for response in (smart_response, valcap_response):
+            for k, v in response.items():
+                if k is None:
+                    continue
+                key = str(k).strip()
+                if not key:
+                    continue
+                if key not in row:
+                    row[key] = v
+                elif (row.get(key, "") in ["", None]) and v not in ["", None]:
+                    row[key] = v
 
         merged.append(row)
 
