@@ -947,7 +947,7 @@
             {% endfor %}
           </tbody>
         </table>
-        <div class="score mt-3">Total Score: <input type="number" name="dietary_total_score" placeholder="0-24" min="0" max="24"> (0-24)</div>
+        <div class="score mt-3">Total Score: <input type="number" name="dietary_total_score" placeholder="0-24" min="0" max="24" readonly> (0-24)</div>
       </div>
 
       <!-- ================= SECTION F ================= -->
@@ -964,10 +964,11 @@
         <input type="text" name="clinical_symptoms_other" placeholder="Specify other symptoms">
       </div>
 
-      <!-- ================= SECTION 4 ================= -->
+      <!-- ================= SECTION G ================= -->
       <div class="section">
-        <h3>Section 4: Image-Based AI Hb Estimation</h3>
+        <h3>Section G: Hb Estimation Methods</h3>
 
+        <h4 class="mt-5 text-info">1. Image-Based AI Hb Estimation</h4>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
           <div>
             <label>Start Time:</label>
@@ -1019,12 +1020,6 @@
             <input type="number" step="0.1" name="masimo_reading" placeholder="Hb value">
           </div>
         </div>
-
-      </div>
-
-      <!-- ================= SECTION G ================= -->
-      <div class="section">
-        <h3>Section G: Other Hb Estimation Methods</h3>
 
         <h4 class="mt-5 text-success">2. Minimally-Invasive 1 NeoDocs Device</h4>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">

@@ -718,9 +718,14 @@ def apply_valcap_calculations(answers):
         values = [score(f"{prefix}_flacc_{part}") for part in ("face", "legs", "activity", "cry", "consolability")]
         answers[f"{prefix}_flacc_total"] = str(sum(max(0, min(2, value)) for value in values if value is not None)) if any(value is not None for value in values) else ""
 
+    # Calculate dietary total score from food frequency selections (0-24 scale)
     food_scores = {"Daily": 4, "3-4/week": 3, "1-2/week": 2, "Rarely": 1, "Never": 0}
-    food_values = [answers.get(f"freq_{food}", "") for food in ("green_leafy", "jaggery", "dates", "eggs", "meat", "fruits")]
-    answers["dietary_total_score"] = str(sum(food_scores.get(value, 0) for value in food_values)) if any(value in food_scores for value in food_values) else ""
+    food_items = ["green_leafy", "jaggery", "dates", "eggs", "meat", "fruits"]
+    food_values = [answers.get(f"freq_{food}", "") for food in food_items]
+    # Sum points from each food item that has a valid selection (max 24 points for 6 foods × 4 points)
+    calculated_score = sum(food_scores.get(value, 0) for value in food_values if value in food_scores)
+    # Only show score if at least one food item has been selected
+    answers["dietary_total_score"] = str(calculated_score) if any(v in food_scores for v in food_values) else ""
 
     # Classification and IFA dose are derived from laboratory Hb and body weight.
     try:
