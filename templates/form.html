@@ -1447,6 +1447,35 @@
       if (pt) pt.value = total;
     }
 
+    /* DIETARY TOTAL SCORE - QUESTION 22 */
+    function calcDietaryScore() {
+      const scoreMap = {
+        "Daily": 4,
+        "3-4/week": 3,
+        "1-2/week": 2,
+        "Rarely": 1,
+        "Never": 0
+      };
+      
+      const foodItems = ["green_leafy", "jaggery", "dates", "eggs", "meat", "fruits"];
+      let totalScore = 0;
+      
+      // Calculate score for each food item
+      foodItems.forEach(item => {
+        const checked = document.querySelector(`input[name="freq_${item}"]:checked`);
+        if (checked) {
+          const frequency = checked.value;
+          totalScore += scoreMap[frequency] || 0;
+        }
+      });
+      
+      // Update the dietary_total_score field
+      const scoreField = document.querySelector('input[name="dietary_total_score"]');
+      if (scoreField) {
+        scoreField.value = totalScore;
+      }
+    }
+
     /* ANEMIA CLASSIFICATION & IFA DOSAGE */
     function updateClinicalCalculations() {
       const hbInput = document.getElementsByName('lab_hb_value')[0];
@@ -1585,6 +1614,9 @@
       if (e.target.classList.contains("parent_score")) calcParent();
       if (e.target.name === "lab_hb_value" || e.target.id === "weight_input" || e.target.name === "weight_kgs" || e.target.name === "weight_kg") updateClinicalCalculations();
       if (e.target.id === "dob_input") updateAgeDetails();
+      
+      // Dietary Score - Food Frequency (Question 22)
+      if (e.target.name && e.target.name.startsWith("freq_")) calcDietaryScore();
 
       if (e.target.classList.contains("flacc_masimo")) calcFlaccGroup("flacc_masimo", "masimo_flacc_total");
       if (e.target.classList.contains("flacc_poc")) calcFlaccGroup("flacc_poc", "poc_flacc_total");
@@ -1609,6 +1641,7 @@
       setupToggleableRadios();
       calcKupp();
       calcParent();
+      calcDietaryScore();
       updateClinicalCalculations();
       updateAgeDetails();
       setupIfaCalculatorModal();
