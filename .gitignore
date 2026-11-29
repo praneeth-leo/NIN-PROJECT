@@ -1,3 +1,15 @@
 /.env
 __pycache__/
 *.py[cod]
+/profiles.csv
+/responses.csv
+/responses_history.csv
+/valcap_responses.csv
+/linked_data.csv
+/investigator_audit_log.csv
+/response_save_audit.csv
+/profiles.xlsx
+/responses.xlsx
+/valcap_responses.xlsx
+/linked_data.xlsx
+/response_save_audit.xlsx
