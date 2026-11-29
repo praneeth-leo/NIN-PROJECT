@@ -17,6 +17,7 @@ from werkzeug.security import check_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
 from flask_cors import CORS
 import uuid
+import supabase_storage
 
 if os.name == "nt":
     import msvcrt
@@ -26,6 +27,11 @@ else:
 
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), ".env"))
+_supabase_required = (os.getenv("SUPABASE_REQUIRED", "1") or "1").strip().casefold() not in {"0", "false", "no", "off"}
+if _supabase_required and not supabase_storage.configured():
+    raise RuntimeError(
+        "Supabase is required for this deployment. Set SUPABASE_URL and SUPABASE_SECRET_KEY before starting the app."
+    )
 # --------------------------------------------------
 # App setup
 # --------------------------------------------------
@@ -186,10 +192,8 @@ PROFILE_FIELDS = [
     "section"
 ]
 
-MAX_PARTICIPANT_RECORDS = 1000
-PARTICIPANT_LIMIT_MESSAGE = (
-    "Out of limit: data collection is full. Maximum 1000 participant records are allowed."
-)
+MAX_PARTICIPANT_RECORDS = None
+PARTICIPANT_LIMIT_MESSAGE = "Participant limit reached."
 
 
 def count_participant_records(rows=None):
@@ -198,8 +202,8 @@ def count_participant_records(rows=None):
 
 
 def participant_limit_reached(rows):
-    """True when adding one more record would exceed the allowed maximum (1001+)."""
-    return count_participant_records(rows) + 1 > MAX_PARTICIPANT_RECORDS
+    """The app has no fixed participant cap; capacity is managed by Supabase."""
+    return MAX_PARTICIPANT_RECORDS is not None and count_participant_records(rows) + 1 > MAX_PARTICIPANT_RECORDS
 
 RESPONSE_METADATA_FIELDS = ["response_id", "profile_id", "submitted_at"]
 # SMART is a separate instrument.  Keep its persisted schema explicit instead
@@ -360,20 +364,15 @@ def append_investigator_audit(event, details):
         "event": event,
         "details": details,
     }
-    file_exists = os.path.exists(AUDIT_LOG_CSV)
-    with open(AUDIT_LOG_CSV, "a", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(
-            f,
-            fieldnames=["timestamp", "actor_type", "actor", "event", "details"],
-        )
-        if not file_exists:
-            writer.writeheader()
-        writer.writerow(row)
+    fields = ["timestamp", "actor_type", "actor", "event", "details"]
+    rows = read_csv_as_dict_list(AUDIT_LOG_CSV)
+    rows.append(row)
+    write_dict_list_to_csv(AUDIT_LOG_CSV, rows, fields)
 
 
 def update_excel_files():
     try:
-        if os.path.exists(PROFILE_CSV):
+        if csv_storage_available(PROFILE_CSV):
             normalized_profiles = sort_profile_rows_by_created_at(
                 normalize_profile_storage(write_back=True),
                 newest_first=True,
@@ -381,17 +380,17 @@ def update_excel_files():
             profile_df = pd.DataFrame(normalized_profiles, columns=PROFILE_FIELDS).fillna("")
             with pd.ExcelWriter(PROFILE_XLSX, engine="openpyxl") as writer:
                 profile_df.to_excel(writer, sheet_name="Profiles", index=False)
-        if os.path.exists(RESPONSE_CSV):
+        if csv_storage_available(RESPONSE_CSV):
             normalized_rows = normalize_response_storage(write_back=True)
             response_df = pd.DataFrame(normalized_rows, columns=RESPONSE_FIELDS).fillna("")
             with pd.ExcelWriter(RESPONSE_XLSX, engine="openpyxl") as writer:
                 response_df.to_excel(writer, sheet_name="Responses", index=False)
-        if os.path.exists(VALCAP_RESPONSE_CSV):
+        if csv_storage_available(VALCAP_RESPONSE_CSV):
             valcap_rows = normalize_valcap_response_storage(write_back=True)
             valcap_df = pd.DataFrame(valcap_rows, columns=VALCAP_RESPONSE_FIELDS).fillna("")
             with pd.ExcelWriter(VALCAP_RESPONSE_XLSX, engine="openpyxl") as writer:
                 valcap_df.to_excel(writer, sheet_name="VALCAP Responses", index=False)
-        if os.path.exists(RESPONSE_SAVE_AUDIT_CSV):
+        if csv_storage_available(RESPONSE_SAVE_AUDIT_CSV):
             audit_xlsx = os.path.join(BASE_DIR, "response_save_audit.xlsx")
             audit_rows = sort_rows_by_timestamp(
                 read_csv_as_dict_list(RESPONSE_SAVE_AUDIT_CSV),
@@ -407,7 +406,7 @@ def update_excel_files():
 
 def update_linked_excel_file():
     try:
-        if os.path.exists(LINKED_CSV):
+        if csv_storage_available(LINKED_CSV):
             pd.read_csv(LINKED_CSV).to_excel(LINKED_XLSX, index=False)
     except Exception as e:
         print("Linked excel error:", e)
@@ -451,6 +450,8 @@ def locked_file_access(target_path, mode="r", timeout_seconds=LOCK_TIMEOUT_SECON
 
 
 def read_csv_as_dict_list(path):
+    if supabase_collection_enabled(path):
+        return supabase_storage.read_collection(os.path.basename(path))
     if not os.path.exists(path):
         return []
     with open(path, "r", newline="", encoding="utf-8") as f:
@@ -466,7 +467,21 @@ def read_csv_as_dict_list(path):
         return rows
 
 
+def csv_storage_available(path):
+    """Treat Supabase collections as available even without a local CSV cache."""
+    return supabase_collection_enabled(path) or os.path.exists(path)
+
+
+def supabase_collection_enabled(path):
+    # Investigator audit events stay in the local audit CSV; participant data
+    # and questionnaire responses are persisted in Supabase.
+    return supabase_storage.configured() and os.path.basename(path) != os.path.basename(AUDIT_LOG_CSV)
+
+
 def write_dict_list_to_csv(path, rows, fieldnames):
+    rows = list(rows)
+    if supabase_collection_enabled(path):
+        supabase_storage.replace_collection(os.path.basename(path), rows)
     target_dir = os.path.dirname(path) or "."
     fd, temp_path = tempfile.mkstemp(prefix="tmp_", suffix=".csv", dir=target_dir)
     try:
@@ -1123,16 +1138,8 @@ def _find_machine_value_column(df, machine_key, profile_col):
 
 
 def profile_exists(profile):
-    if not os.path.exists(PROFILE_CSV):
-        return False
-
     target_key = build_profile_identity_key(profile)
-    with open(PROFILE_CSV, "r", newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            if build_profile_identity_key(row) == target_key:
-                return True
-    return False
+    return any(build_profile_identity_key(row) == target_key for row in read_csv_as_dict_list(PROFILE_CSV))
 
 
 def find_profile_by_identity(profile, rows=None):
@@ -1312,7 +1319,7 @@ def login():
         if entered_id == "":
             return render_template("login.html", error="Please enter Barcode ID")
 
-        if not os.path.exists(PROFILE_CSV):
+        if not csv_storage_available(PROFILE_CSV):
             return render_template("login.html", error="No profiles found. Please create a profile first.")
 
         matched_profile = find_profile_by_id(entered_id)
@@ -1586,7 +1593,7 @@ def form():
         response_row = sanitize_response_row(answers)
 
 # 🟡 STEP 1: SAVE FULL HISTORY
-        if not os.path.exists(RESPONSE_HISTORY_CSV):
+        if not csv_storage_available(RESPONSE_HISTORY_CSV):
             write_dict_list_to_csv(RESPONSE_HISTORY_CSV, [], RESPONSE_FIELDS)
 
         with locked_file_access(RESPONSE_HISTORY_CSV, mode="a+"):
@@ -2186,18 +2193,30 @@ def admin_download(filename):
     path = allowed_files[filename]
     if filename in ["valcap_responses.csv", "valcap_responses.xlsx"]:
         # Make empty exports downloadable with their correct, independent headers.
-        if not os.path.exists(VALCAP_RESPONSE_CSV):
+        if not csv_storage_available(VALCAP_RESPONSE_CSV):
             write_dict_list_to_csv(VALCAP_RESPONSE_CSV, [], VALCAP_RESPONSE_FIELDS)
         normalize_valcap_response_storage(write_back=True)
         update_excel_files()
-
-    if not os.path.exists(path):
-        return "File not found"
 
     if filename in ["profiles.csv", "profiles.xlsx", "responses.csv", "responses.xlsx", "response_save_audit.csv", "response_save_audit.xlsx"]:
         normalize_profile_storage(write_back=True)
         normalize_response_storage(write_back=True)
         update_excel_files()
+
+    if filename.endswith(".csv") and supabase_collection_enabled(path):
+        rows = read_csv_as_dict_list(path)
+        defaults = {
+            "profiles.csv": PROFILE_FIELDS,
+            "responses.csv": RESPONSE_FIELDS,
+            "valcap_responses.csv": VALCAP_RESPONSE_FIELDS,
+            "responses_history.csv": RESPONSE_FIELDS,
+            "investigator_audit_log.csv": ["timestamp", "actor_type", "actor", "event", "details"],
+            "response_save_audit.csv": RESPONSE_SAVE_AUDIT_FIELDS,
+        }
+        write_dict_list_to_csv(path, rows, list(rows[0].keys()) if rows else defaults.get(filename, []))
+
+    if not os.path.exists(path):
+        return "File not found"
 
     return send_file(path, as_attachment=True)
 
@@ -2206,8 +2225,11 @@ def download_history():
     if not admin_required():
         return redirect(url_for("admin_login"))
 
-    if not os.path.exists(RESPONSE_HISTORY_CSV):
+    if not csv_storage_available(RESPONSE_HISTORY_CSV):
         return "No history data found"
+
+    if supabase_collection_enabled(RESPONSE_HISTORY_CSV):
+        write_dict_list_to_csv(RESPONSE_HISTORY_CSV, read_csv_as_dict_list(RESPONSE_HISTORY_CSV), RESPONSE_FIELDS)
 
     return send_file(RESPONSE_HISTORY_CSV, as_attachment=True)
 
@@ -2242,11 +2264,16 @@ def admin_upload():
         save_path = os.path.join(BASE_DIR, filename)
         file.save(save_path)
 
+        if filename in ["profiles.csv", "profiles.xlsx"]:
+            uploaded_rows = read_uploaded_response_rows(save_path)
+            profiles = normalize_profile_storage(uploaded_rows)
+            write_dict_list_to_csv(PROFILE_CSV, profiles, PROFILE_FIELDS)
+
         if filename in ["responses.csv", "responses.xlsx"]:
             uploaded_rows = read_uploaded_response_rows(save_path)
 
             # Save to history (ALL)
-            if not os.path.exists(RESPONSE_HISTORY_CSV):
+            if not csv_storage_available(RESPONSE_HISTORY_CSV):
                 write_dict_list_to_csv(RESPONSE_HISTORY_CSV, [], RESPONSE_FIELDS)
 
             history_rows = read_csv_as_dict_list(RESPONSE_HISTORY_CSV)
@@ -2262,6 +2289,9 @@ def admin_upload():
                     latest_map[pid] = clean_row
 
             write_dict_list_to_csv(RESPONSE_CSV, list(latest_map.values()), RESPONSE_FIELDS)
+
+        if filename in ["linked_data.csv", "linked_data.xlsx"]:
+            save_linked_rows(read_uploaded_response_rows(save_path))
 
         update_excel_files()
         if filename in ["linked_data.csv", "linked_data.xlsx"]:
@@ -2540,7 +2570,7 @@ def api_submit_response():
     answers = bind_response_identity_from_profile(answers, profile)
     response_row = sanitize_response_row(answers)
 
-    if not os.path.exists(RESPONSE_HISTORY_CSV):
+    if not csv_storage_available(RESPONSE_HISTORY_CSV):
         write_dict_list_to_csv(RESPONSE_HISTORY_CSV, [], RESPONSE_FIELDS)
 
     with locked_file_access(RESPONSE_HISTORY_CSV, mode="a+"):
@@ -2566,7 +2596,7 @@ def api_login():
     if entered_id == "":
         return jsonify({"error": "Please enter Barcode ID"}), 400
 
-    if not os.path.exists(PROFILE_CSV):
+    if not csv_storage_available(PROFILE_CSV):
         return jsonify({"error": "No profiles found"}), 404
 
     matched_profile = find_profile_by_id(entered_id)
