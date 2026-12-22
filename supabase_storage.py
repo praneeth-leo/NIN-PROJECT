@@ -67,3 +67,12 @@ def read_collection(name):
 
 def replace_collection(name, rows):
     _request("rpc/replace_app_collection", method="POST", payload={"collection_name": name, "rows": rows}, prefer="return=minimal")
+
+
+def append_record(name, record_key, row):
+    _request(
+        TABLE,
+        method="POST",
+        payload=[{"dataset": name, "record_key": record_key, "data": row}],
+        prefer="return=minimal",
+    )

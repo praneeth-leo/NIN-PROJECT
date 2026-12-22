@@ -370,27 +370,33 @@ def append_investigator_audit(event, details):
     write_dict_list_to_csv(AUDIT_LOG_CSV, rows, fields)
 
 
-def update_excel_files():
+def update_excel_files(profiles_only=False):
     try:
         if csv_storage_available(PROFILE_CSV):
             normalized_profiles = sort_profile_rows_by_created_at(
-                normalize_profile_storage(write_back=True),
+                normalize_profile_storage(
+                    write_back=not supabase_collection_enabled(PROFILE_CSV)
+                ),
                 newest_first=True,
             )
             profile_df = pd.DataFrame(normalized_profiles, columns=PROFILE_FIELDS).fillna("")
             with pd.ExcelWriter(PROFILE_XLSX, engine="openpyxl") as writer:
                 profile_df.to_excel(writer, sheet_name="Profiles", index=False)
-        if csv_storage_available(RESPONSE_CSV):
-            normalized_rows = normalize_response_storage(write_back=True)
+        if not profiles_only and csv_storage_available(RESPONSE_CSV):
+            normalized_rows = normalize_response_storage(
+                write_back=not supabase_collection_enabled(RESPONSE_CSV)
+            )
             response_df = pd.DataFrame(normalized_rows, columns=RESPONSE_FIELDS).fillna("")
             with pd.ExcelWriter(RESPONSE_XLSX, engine="openpyxl") as writer:
                 response_df.to_excel(writer, sheet_name="Responses", index=False)
-        if csv_storage_available(VALCAP_RESPONSE_CSV):
-            valcap_rows = normalize_valcap_response_storage(write_back=True)
+        if not profiles_only and csv_storage_available(VALCAP_RESPONSE_CSV):
+            valcap_rows = normalize_valcap_response_storage(
+                write_back=not supabase_collection_enabled(VALCAP_RESPONSE_CSV)
+            )
             valcap_df = pd.DataFrame(valcap_rows, columns=VALCAP_RESPONSE_FIELDS).fillna("")
             with pd.ExcelWriter(VALCAP_RESPONSE_XLSX, engine="openpyxl") as writer:
                 valcap_df.to_excel(writer, sheet_name="VALCAP Responses", index=False)
-        if csv_storage_available(RESPONSE_SAVE_AUDIT_CSV):
+        if not profiles_only and csv_storage_available(RESPONSE_SAVE_AUDIT_CSV):
             audit_xlsx = os.path.join(BASE_DIR, "response_save_audit.xlsx")
             audit_rows = sort_rows_by_timestamp(
                 read_csv_as_dict_list(RESPONSE_SAVE_AUDIT_CSV),
@@ -470,6 +476,36 @@ def read_csv_as_dict_list(path):
 def csv_storage_available(path):
     """Treat Supabase collections as available even without a local CSV cache."""
     return supabase_collection_enabled(path) or os.path.exists(path)
+
+
+def append_response_history_row(row):
+    if supabase_collection_enabled(RESPONSE_HISTORY_CSV):
+        response_id = (row.get("response_id") or "").strip()
+        if not response_id:
+            raise ValueError("A response_id is required to append response history.")
+        supabase_storage.append_record(os.path.basename(RESPONSE_HISTORY_CSV), response_id, row)
+        return
+
+    if not csv_storage_available(RESPONSE_HISTORY_CSV):
+        write_dict_list_to_csv(RESPONSE_HISTORY_CSV, [], RESPONSE_FIELDS)
+
+    with locked_file_access(RESPONSE_HISTORY_CSV, mode="a+"):
+        history_rows = read_csv_as_dict_list(RESPONSE_HISTORY_CSV)
+        history_rows.append(row)
+        write_dict_list_to_csv(RESPONSE_HISTORY_CSV, history_rows, RESPONSE_FIELDS)
+
+
+def save_profile_row(profile_row, existing_rows):
+    row = {field: profile_row.get(field, "") for field in PROFILE_FIELDS}
+    if supabase_collection_enabled(PROFILE_CSV):
+        profile_id = normalize_profile_id_value(row.get("profile_id", ""))
+        if not profile_id:
+            raise ValueError("A profile_id is required to save a profile.")
+        supabase_storage.append_record(os.path.basename(PROFILE_CSV), profile_id, row)
+        return
+
+    existing_rows.append(row)
+    write_dict_list_to_csv(PROFILE_CSV, existing_rows, PROFILE_FIELDS)
 
 
 def supabase_collection_enabled(path):
@@ -1057,7 +1093,9 @@ def delete_profile_related_data(profile_id):
             write_dict_list_to_csv(PROFILE_CSV, profiles_new, PROFILE_FIELDS)
             deleted_any = True
 
-    responses = normalize_response_storage()
+    responses = normalize_response_storage(
+        write_back=not supabase_collection_enabled(RESPONSE_CSV)
+    )
     if responses:
         responses_new = [r for r in responses if r.get("profile_id", "").strip().upper() != profile_id]
         if len(responses_new) != len(responses):
@@ -1434,7 +1472,7 @@ def profile():
 
         try:
             with locked_file_access(PROFILE_CSV, mode="a+"):
-                existing_rows = normalize_profile_storage(write_back=True)
+                existing_rows = normalize_profile_storage()
 
                 existing_profile = find_profile_by_identity(profile_row, rows=existing_rows)
                 if existing_profile:
@@ -1476,8 +1514,7 @@ def profile():
                     )
                 profile_row["profile_id"] = profile_id
 
-                existing_rows.append({k: profile_row.get(k, "") for k in PROFILE_FIELDS})
-                write_dict_list_to_csv(PROFILE_CSV, existing_rows, PROFILE_FIELDS)
+                save_profile_row(profile_row, existing_rows)
         except TimeoutError:
             return render_template(
                 "profile.html",
@@ -1497,7 +1534,7 @@ def profile():
             )
 
         try:
-            update_excel_files()
+            update_excel_files(profiles_only=True)
         except Exception:
             app.logger.exception("Profile created but Excel export refresh failed")
 
@@ -1592,14 +1629,7 @@ def form():
         answers = bind_response_identity_from_profile(answers, profile)
         response_row = sanitize_response_row(answers)
 
-# 🟡 STEP 1: SAVE FULL HISTORY
-        if not csv_storage_available(RESPONSE_HISTORY_CSV):
-            write_dict_list_to_csv(RESPONSE_HISTORY_CSV, [], RESPONSE_FIELDS)
-
-        with locked_file_access(RESPONSE_HISTORY_CSV, mode="a+"):
-            history_rows = read_csv_as_dict_list(RESPONSE_HISTORY_CSV)
-            history_rows.append(response_row)
-            write_dict_list_to_csv(RESPONSE_HISTORY_CSV, history_rows, RESPONSE_FIELDS)
+        append_response_history_row(response_row)
 
 # 🟢 STEP 2: SAVE ONLY LATEST
         with locked_file_access(RESPONSE_CSV, mode="a+"):
@@ -1616,7 +1646,7 @@ def form():
             return redirect(url_for("form"))
         return redirect(url_for("dashboard"))
 
-    responses = normalize_response_storage(write_back=True)
+    responses = normalize_response_storage()
     saved_answers = {}
     for row in responses:
         row_profile_id = (row.get("profile_id", "") or "").strip().upper()
@@ -1843,7 +1873,7 @@ def admin_login():
 def admin_dashboard():
     if not admin_required():
         return redirect(url_for("admin_login"))
-    profiles = sort_profile_rows_by_created_at(normalize_profile_storage(write_back=True), newest_first=True)
+    profiles = sort_profile_rows_by_created_at(normalize_profile_storage(), newest_first=True)
     responses = sort_response_rows_by_submitted_at(normalize_response_storage(write_back=True), newest_first=True)
     valcap_responses = sort_response_rows_by_submitted_at(
         normalize_valcap_response_storage(write_back=True), newest_first=True
@@ -2456,7 +2486,7 @@ def update_horiba():
 
 @app.route("/api/profiles", methods=["GET"])
 def api_get_profiles():
-    profiles = sort_profile_rows_by_created_at(normalize_profile_storage(write_back=True), newest_first=True)
+    profiles = sort_profile_rows_by_created_at(normalize_profile_storage(), newest_first=True)
     for p in profiles:
         p["barcode_path"] = ensure_barcode_image(p.get("profile_id", ""))
     return jsonify({"profiles": profiles})
@@ -2504,7 +2534,7 @@ def api_create_profile():
 
     try:
         with locked_file_access(PROFILE_CSV, mode="a+"):
-            existing_rows = normalize_profile_storage(write_back=True)
+            existing_rows = normalize_profile_storage()
 
             existing_profile = find_profile_by_identity(profile_row, rows=existing_rows)
             if existing_profile:
@@ -2525,8 +2555,7 @@ def api_create_profile():
             )
             profile_row["profile_id"] = profile_id
 
-            existing_rows.append({k: profile_row.get(k, "") for k in PROFILE_FIELDS})
-            write_dict_list_to_csv(PROFILE_CSV, existing_rows, PROFILE_FIELDS)
+            save_profile_row(profile_row, existing_rows)
     except TimeoutError:
         return jsonify({"error": "Profile data busy"}), 503
     except Exception:
@@ -2534,7 +2563,7 @@ def api_create_profile():
         return jsonify({"error": "Unable to create profile right now"}), 500
 
     try:
-        update_excel_files()
+        update_excel_files(profiles_only=True)
     except Exception:
         app.logger.exception("Profile created but Excel export refresh failed (API)")
 
@@ -2570,13 +2599,7 @@ def api_submit_response():
     answers = bind_response_identity_from_profile(answers, profile)
     response_row = sanitize_response_row(answers)
 
-    if not csv_storage_available(RESPONSE_HISTORY_CSV):
-        write_dict_list_to_csv(RESPONSE_HISTORY_CSV, [], RESPONSE_FIELDS)
-
-    with locked_file_access(RESPONSE_HISTORY_CSV, mode="a+"):
-        history_rows = read_csv_as_dict_list(RESPONSE_HISTORY_CSV)
-        history_rows.append(response_row)
-        write_dict_list_to_csv(RESPONSE_HISTORY_CSV, history_rows, RESPONSE_FIELDS)
+    append_response_history_row(response_row)
 
     with locked_file_access(RESPONSE_CSV, mode="a+"):
         existing_rows = read_csv_as_dict_list(RESPONSE_CSV)
